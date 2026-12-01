@@ -1,0 +1,15 @@
+# Friends Casino development checklist
+- [x] Initialize local Git repository
+- [x] Check Pages repository visibility and Supabase Realtime limits
+- [x] Implement and locally test blackjack score, shoe, dealer decision and base return
+- [x] Implement and locally test roulette pocket drawing and common wager definitions
+- [x] Draft invitation redemption, member accounts and agreement recording migration
+- [x] Authorize project accounts and verify target organization, plan and repository visibility
+- [x] Create remote repository and verify free Supabase project; apply and verify membership migration
+- [ ] Configure invite-only authentication, initial admin, invitations and recovery
+- [ ] Implement transactional table actions, settlements, balance audits and deadlines
+- [ ] Complete blackjack special actions and roulette table play
+- [ ] Implement lobby, PWA, mobile tables, admin and branding
+- [ ] Implement tournaments, rankings, chat, moderation, retention and usage monitoring
+- [ ] Run integration, concurrency, permissions, disconnect, device and quota tests
+- [ ] Verify launch terms, deploy, smoke test and document administration
