@@ -1,0 +1,80 @@
+const url='https://yceyjuoxdsoetpiojreq.supabase.co',key='sb_publishable_xR1nthxq9CInCAdspFtpGg_DfAi1y3p';
+const app=document.querySelector('#app'), notice=document.querySelector('#notice');
+const invite=new URLSearchParams(location.hash.slice(1)).get('invite');
+if(invite){sessionStorage.setItem('fcInvite',invite);history.replaceState(null,'',location.pathname)}
+const client=window.supabase?.createClient(url,key);
+let state,roomId=null,channel,mode='login',draft=[],denom=5,busy=false,refreshing=false,again=false,sentTick='',msgTimer,subscriptionId,chatOpen=false;
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const by=id=>document.getElementById(id), val=id=>by(id)?.value?.trim(),input=(id,label,type='text',value='')=>'<label>'+label+'<input id="'+id+'" type="'+type+'" value="'+esc(value)+'"></label>';
+const btn=(cmd,label,extra='',cls='')=>'<button type="button" class="'+cls+'" data-cmd="'+cmd+'" data-value="'+esc(extra)+'">'+label+'</button>';
+const agreement='<details open><summary>Recreational-use agreement · Version 1</summary><p>Participation is free and strictly for entertainment. All virtual chips have absolutely no monetary value. Chips cannot be purchased, sold, redeemed or exchanged for anything of value. Real-money gambling and side bets are prohibited. No cash prizes or prizes of monetary value are permitted. Tournament winners receive bragging rights only. Violations may result in removal.</p></details><label class="check"><input id="agree" type="checkbox"> I accept this agreement.</label>';
+function tell(s){notice.textContent=s;clearTimeout(msgTimer);msgTimer=setTimeout(()=>notice.textContent='',8500)}
+async function rpc(name,args={}){const {data,error}=await client.rpc(name,args);if(error)throw Error(error.message);return data}
+function login(){const invited=!!sessionStorage.getItem('fcInvite');app.innerHTML='<section class="auth felt"><h1>Friends Casino</h1><p>'+ (invited?'Take your seat with a personal invitation.':'Sign in to your private clubhouse.')+'</p>'+ (invited?input('name','Player name'):input('login','Email or player sign-in ID','text',localStorage.fcHandle||''))+input('password','Password','password')+(invited?agreement:'')+btn(invited?'enroll':'signin',invited?'Accept invitation':'Sign in')+(!invited?' '+btn('owner-register','First-time owner setup','','secondary'):'')+'</section>'}
+async function refresh(){
+ if(refreshing){again=true;return}refreshing=true;
+ try{
+ const {data:{session}}=await client.auth.getSession();if(!session){login();return}
+ state=await rpc('fc_view',{rid:roomId});
+ if(!state.member){app.innerHTML='<section class="auth felt"><h1>Claim your seat</h1>'+input('name','Player name')+agreement+btn('claim','Accept and enter')+' '+btn('logout','Sign out','','secondary')+'</section>';return}
+ if(!roomId&&state.seat){roomId=state.seat;again=true;return}
+ render();subscribe();
+ }catch(e){tell(e.message)}finally{refreshing=false;if(again){again=false;refresh()}}
+}
+function subscribe(){if(subscriptionId===roomId)return;if(channel)client.removeChannel(channel);subscriptionId=roomId;if(roomId)channel=client.channel('room-'+roomId).on('postgres_changes',{event:'*',schema:'public',table:'fc_updates',filter:'room_id=eq.'+roomId},()=>refresh()).subscribe()}
+async function action(command,payload={},rid=roomId){let round=state.room?.round??state.tables.find(t=>t.id===rid)?.round_no??0;await rpc('fc_act',{rid,command,payload,request_id:crypto.randomUUID(),expected_round:round})}
+const red=[1,3,5,7,9,12,14,16,18,19,21,23,25,27,30,32,34,36];
+const wheelEU=[0,32,15,19,4,21,2,25,17,34,6,27,13,36,11,30,8,23,10,5,24,16,33,1,20,14,31,9,22,18,29,7,28,12,35,3,26];
+const wheelUS=[0,28,9,26,30,11,7,20,32,17,5,22,34,15,3,24,36,13,1,'00',27,10,25,29,12,8,19,31,18,6,21,33,16,4,23,35,14,2];
+const card=n=>'<span class="card '+([1,2].includes(Math.floor(n/13))?'red':'')+'">'+['A','2','3','4','5','6','7','8','9','10','J','Q','K'][n%13]+['♠','♥','♦','♣'][Math.floor(n/13)]+'</span>';
+function roulette(r){const american=r.config.american, order=american?wheelUS:wheelEU;const colors=order.map((n,i)=>(n==0?'#286347':red.includes(n)?'#a93630':'#202829')+' '+i*360/order.length+'deg '+(i+1)*360/order.length+'deg').join(',');
+ const index=order.map(String).indexOf(r.result),ang=360*r.round*3+Math.max(0,index+.5)*360/order.length;
+ return '<div class="wheel" style="background:conic-gradient('+colors+')"><i class="ball" data-angle="'+ang+'"></i><b>'+esc(r.result??'♜')+'</b></div>'+
+ (r.phase==='betting'&&!r.seats.find(s=>s.id===state.id)?.wager?'<div class="row">'+[1,5,10,25,50,100].map(n=>btn('denom',n,n,'chip '+(n===denom?'chosen':''))).join('')+'</div><p>Tap a wager to add a chip.</p><div class="board">'+[0,...(american?['00']:[]),...Array.from({length:36},(_,i)=>i+1)].map(n=>btn('pick',n,'straight-'+n,n==0?'zero':red.includes(n)?'r':'')).join('')+'</div><div class="row">'+['red','black','odd','even','low','high','dozen-1','dozen-2','dozen-3','column-1','column-2','column-3'].map(n=>btn('pick',n,n,'secondary')).join('')+'</div><label>Combination wager<select id="combo">'+comboOptions(american).map(k=>'<option>'+k+'</option>').join('')+'</select></label>'+btn('combo','Add combination')+'<p>'+esc(draft.map(([k,a])=>k+' × '+a).join(' · ')||'No chips placed')+'</p><div class="row">'+btn('undo','Undo','','secondary')+btn('clear','Clear','','secondary')+btn('repeat','Repeat previous','','secondary')+btn('bet','Lock wager')+'</div>':'')}
+function comboOptions(us){let a=[];for(let n=1;n<=36;n++){if(n%3)a.push('split-'+n+'-'+(n+1));if(n<=33)a.push('split-'+n+'-'+(n+3));if(n%3&&n<=33)a.push('corner-'+n);if(n%3===1){a.push('street-'+n);if(n<=31)a.push('line-'+n)}}return a.concat(us?['basket']:['split-0-1','split-0-2','split-0-3','trio-012','trio-023','first-four'])}
+function admin(){return '<details><summary>Administrator dashboard</summary><div class="grid"><section><h2>Invite a friend</h2>'+input('initial','Starting chips','number',1000)+input('days','Expires in days','number',7)+btn('invite','Generate invitation')+'<p id="inviteOut"></p></section><section><h2>Create a table</h2>'+input('title','Table name')+'<select id="game"><option>blackjack</option><option>roulette</option></select>'+input('rounds','Tournament rounds (0 for casual)','number',0)+input('starting','Tournament starting chips','number',1000)+input('capacity','Seats','number',15)+input('seconds','Decision or betting seconds','number',30)+input('min','Minimum wager','number',1)+input('max','Maximum wager','number',100)+input('decks','Decks','number',6)+'<label><input id="american" type="checkbox"> American roulette</label><label><input id="soft17" type="checkbox"> Dealer hits soft 17</label><label><input id="surrender" type="checkbox"> Allow surrender</label><label><input id="visible" type="checkbox" checked> Show face-up cards</label>'+btn('create','Create table')+'</section></div><section><h2>Players and chips</h2>'+btn('players','Load players')+'<div id="players"></div></section></details>'}
+function render(){
+ const r=state.room,oldAngle=document.querySelector('.ball')?.style.transform;
+ const chatText=by('message')?.value,amount=by('amount')?.value,focus=document.activeElement?.id;
+ if(!r){app.innerHTML='<h1>Clubhouse lobby</h1><p>'+esc(state.name)+' · <b>'+state.chips+' chips</b></p><div class="grid">'+state.tables.map(t=>'<article class="felt"><small>'+esc(t.game.toUpperCase())+' · '+(t.config.rounds?'TOURNAMENT':'CASUAL')+'</small><h2>'+esc(t.name)+'</h2><p>'+t.seated+' / '+t.config.capacity+' seats · '+t.config.min+'–'+t.config.max+' chips</p>'+btn('join','Join table',t.id)+'</article>').join('')+'</div>'+(state.admin?admin():'')+'<details><summary>Personal history</summary>'+state.history.map(h=>'<p>'+esc(h.name)+' · Round '+h.round_no+' · '+h.net+' chips</p>').join('')+'</details><details><summary>Tournament wins</summary>'+state.leaders.map(l=>'<p>'+esc(l.display_name)+' · '+l.wins+'</p>').join('')+'</details>'+btn('logout','Sign out','','secondary');return}
+ const mine=r.seats.find(s=>s.id===state.id),turn=r.turn===state.id;
+ app.innerHTML='<div class="row">'+btn('leave','← Lobby','','secondary')+'<small>'+esc(r.game.toUpperCase())+' · ROUND '+r.round+(r.config.rounds?' OF '+r.config.rounds:'')+'</small></div><h1>'+esc(r.name)+'</h1><div class="game"><section class="felt"><div class="row"><b>'+esc(r.phase.toUpperCase())+'</b><span id="clock"></span></div>'+
+ (r.game==='roulette'?roulette(r):'<h2>Dealer</h2><div>'+r.dealer.map(card).join('')+(r.phase==='playing'?'<span class="card back"></span>':'')+'</div>')+
+ (r.phase==='settled'?'<h2>'+esc(r.result)+'</h2>':'')+
+ (r.status==='open'&&['waiting','settled'].includes(r.phase)?btn('start','Open betting'):'')+
+ (r.game==='blackjack'&&r.phase==='betting'&&!mine?.wager?input('amount','Wager in chips','number',amount||r.config.min)+btn('bet','Lock wager'):'')+
+ (turn?'<h2>Your turn</h2><div class="row">'+['hit','stand','double','split',...(r.config.surrender?['surrender']:[])].map(a=>btn(a,a.toUpperCase())).join('')+'</div>':'')+
+ '<h2>Players</h2>'+r.seats.map(s=>'<div class="seat"><strong class="'+(s.id===r.turn?'active':'')+'">'+esc(s.name)+(s.id===r.turn?' · current turn':'')+'</strong> · '+s.chips+' chips · wager '+s.wager+' · '+esc(s.action)+'<div>'+s.cards.map(card).join('')+'</div></div>').join('')+'</section><details id="chat" '+(chatOpen||innerWidth>700?'open':'')+'><summary>Table chat</summary><div class="chatlog">'+r.chat.filter(m=>Date.parse(m.sent)>Date.now()-3600000).map(m=>'<p data-exp="'+(Date.parse(m.sent)+3600000)+'"><strong>'+esc(m.display_name)+'</strong> <small>'+new Date(m.sent).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'})+'</small><br>'+esc(m.body)+'</p>').join('')+'</div><textarea id="message" maxlength="500" placeholder="Message your table"></textarea><div class="row">'+btn('dictate','🎙 Dictate','','secondary')+btn('send','Send')+'</div></details></div>';
+ by('chat').ontoggle=()=>chatOpen=by('chat')?.open;by('message').value=chatText||'';if(focus)by(focus)?.focus();const ball=document.querySelector('.ball');if(ball){ball.style.transform=oldAngle||'rotate(0deg)';requestAnimationFrame(()=>requestAnimationFrame(()=>ball.style.transform='rotate('+ball.dataset.angle+'deg)'))}timer()
+}
+function timer(){const r=state?.room;document.querySelectorAll('[data-exp]').forEach(e=>{if(+e.dataset.exp<=Date.now())e.remove()});if(!r?.deadline||!by('clock'))return;const sec=Math.ceil((Date.parse(r.deadline)-Date.now())/1000);by('clock').textContent=Math.max(sec,0)+'s';const stamp=r.id+r.deadline;if(sec<=0&&!busy&&sentTick!==stamp){sentTick=stamp;action('tick').then(refresh).catch(()=>sentTick='')}}
+setInterval(timer,500);window.addEventListener('online',refresh);document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh()});
+app.addEventListener('click',async e=>{
+ const b=e.target.closest('button[data-cmd]');if(!b||busy)return;const cmd=b.dataset.cmd,v=b.dataset.value;busy=true;b.disabled=true;
+ try{
+ if(cmd==='owner-register'||cmd==='signin'){
+ let email=val('login'),password=by('password').value;if(!email.includes('@'))email+='@friends-casino.invalid';
+ const {data,error}=cmd==='signin'?await client.auth.signInWithPassword({email,password}):await client.auth.signUp({email,password,options:{emailRedirectTo:location.origin+location.pathname}});if(error)throw error;
+ if(!data.session){tell('Check your project email for confirmation, then return here and sign in.');return}
+ }else if(cmd==='enroll'){
+ let {data,error}=await client.functions.invoke('fc-enroll',{body:{token:sessionStorage.fcInvite,password:by('password').value,name:val('name'),accepted:by('agree').checked,version:'1'}});if(error)throw Error('Enrollment failed. Check the invitation, agreement and password (12–72 characters).');
+ localStorage.fcHandle=data.handle;const session=await client.auth.setSession(data);if(session.error)throw session.error;sessionStorage.removeItem('fcInvite');tell('Save your sign-in ID: '+data.handle)
+ }else if(cmd==='claim'){await rpc('fc_accept_owner',{display_name:val('name'),accepted:by('agree').checked,agreement_version:'1'})}
+ else if(cmd==='logout'){await client.auth.signOut();state=null;roomId=null;subscribe();login();return}
+ else if(cmd==='join'){await action('join',{},v);roomId=v;draft=[]}
+ else if(cmd==='leave'){await action('leave');roomId=null;draft=[]}
+ else if(cmd==='invite'){const token=await rpc('fc_issue_invitation',{expires_at:new Date(Date.now()+Number(val('days'))*86400000).toISOString(),starting_chips:Number(val('initial'))});const link=location.origin+location.pathname+'#invite='+token;by('inviteOut').innerHTML='<label>Personal invitation<input readonly id="sharelink"></label>'+btn('copy','Copy link');by('sharelink').value=link;return}
+ else if(cmd==='copy'){await navigator.clipboard.writeText(by('sharelink').value);tell('Invitation copied');return}
+ else if(cmd==='create'){let options={};for(const k of ['min','max','capacity','seconds','rounds','decks'])options[k]=Number(val(k));options.start=Number(val('starting'));for(const k of ['american','soft17','surrender','visible'])options[k]=by(k).checked;await rpc('fc_room_create',{title:val('title'),game:val('game'),options})}
+ else if(cmd==='players'){const rows=await rpc('fc_admin_players');by('players').innerHTML='<select id="target">'+rows.map(p=>'<option value="'+p.id+'">'+esc(p.name)+' · '+p.chips+' chips</option>').join('')+'</select>'+input('qty','Chips','number',100)+input('reason','Adjustment reason')+'<div class="row">'+['add','remove','reset'].map(c=>btn('adjust',c,c)).join('')+'</div>';return}
+ else if(cmd==='adjust'){await rpc('fc_chip_adjust',{request_id:crypto.randomUUID(),player_id:val('target'),mode:v,amount:Number(val('qty')),reason:val('reason')});tell('Chip adjustment recorded')}
+ else if(cmd==='denom'||cmd==='pick'||cmd==='combo'||cmd==='undo'||cmd==='clear'||cmd==='repeat'){if(cmd==='denom')denom=Number(v);if(cmd==='pick'||cmd==='combo')draft.push([cmd==='combo'?val('combo'):v,denom]);if(cmd==='undo')draft.pop();if(cmd==='clear')draft=[];if(cmd==='repeat')draft=JSON.parse(localStorage.getItem('fcPrevious'+roomId)||'[]');render();return}
+ else if(cmd==='bet'){if(state.room.game==='blackjack')await action('bet',{amount:Number(val('amount'))});else{let bets={};for(const [k,a] of draft)bets[k]=(bets[k]||0)+a;await action('bet',{bets});localStorage.setItem('fcPrevious'+roomId,JSON.stringify(draft));draft=[]}}
+ else if(cmd==='send'){await action('chat',{body:val('message')});by('message').value=''}
+ else if(cmd==='dictate'){const Speech=window.SpeechRecognition||window.webkitSpeechRecognition;if(!Speech){by('message').focus();tell('Tap the microphone on your keyboard to dictate.');return}const recognition=new Speech();recognition.continuous=false;recognition.onresult=e=>{if(by('message'))by('message').value=(by('message').value+' '+e.results[0][0].transcript).trim().slice(0,500)};recognition.onerror=()=>tell('Use the microphone on your keyboard to dictate.');recognition.start();return}
+ else await action(cmd);
+ await refresh();
+ }catch(err){tell(err.message||'Please reconnect and try again.')}finally{busy=false;b.disabled=false}
+});
+if(client){client.auth.onAuthStateChange(event=>{if(event==='SIGNED_OUT'){roomId=null;state=null;login()}});refresh()}else app.textContent='The sign-in service could not load. Reconnect and reload.';
+if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{});
