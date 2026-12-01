@@ -2,7 +2,7 @@ const url='https://yceyjuoxdsoetpiojreq.supabase.co',key='sb_publishable_xR1nthx
 const app=document.querySelector('#app'), notice=document.querySelector('#notice');
 const invite=new URLSearchParams(location.hash.slice(1)).get('invite');
 if(invite){sessionStorage.setItem('fcInvite',invite);history.replaceState(null,'',location.pathname)}
-const client=window.supabase?.createClient(url,key);
+const client=window.supabase?.createClient(url,key,{auth:{persistSession:true,autoRefreshToken:true}});
 let club={},extras={},lastClub=0;let state,roomId=null,channel,mode='login',draft=[],denom=5,busy=false,refreshing=false,again=false,sentTick='',msgTimer,subscriptionId,chatOpen=false;
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const by=id=>document.getElementById(id), val=id=>by(id)?.value?.trim(),input=(id,label,type='text',value='')=>'<label>'+label+'<input id="'+id+'" type="'+type+'" value="'+esc(value)+'"></label>';
@@ -51,7 +51,7 @@ function render(){
  by('chat').ontoggle=()=>chatOpen=by('chat')?.open;by('message').value=chatText||'';if(focus)by(focus)?.focus();const ball=document.querySelector('.ball');if(ball){ball.style.transform=oldAngle||'rotate(0deg)';requestAnimationFrame(()=>requestAnimationFrame(()=>ball.style.transform='rotate('+ball.dataset.angle+'deg)'))}timer()
 }
 function timer(){const r=state?.room;document.querySelectorAll('[data-exp]').forEach(e=>{if(+e.dataset.exp<=Date.now())e.remove()});if(r?.status!=='open'||!r?.deadline||!by('clock'))return;const sec=Math.ceil((Date.parse(r.deadline)-Date.now())/1000);by('clock').textContent=Math.max(sec,0)+'s';const stamp=r.id+r.deadline;if(sec<=0&&!busy&&sentTick!==stamp){sentTick=stamp;action('tick').then(refresh).catch(()=>sentTick='')}}
-setInterval(timer,500);window.addEventListener('online',refresh);document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh()});
+setInterval(timer,500);window.addEventListener('online',refresh);window.addEventListener('pageshow',event=>{if(event.persisted)refresh()});document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh()});
 app.addEventListener('click',async e=>{
  const b=e.target.closest('button[data-cmd]');if(!b||busy)return;const cmd=b.dataset.cmd,v=b.dataset.value;busy=true;b.disabled=true;
  try{
