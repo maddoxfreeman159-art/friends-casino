@@ -1,7 +1,7 @@
 const url='https://yceyjuoxdsoetpiojreq.supabase.co',key='sb_publishable_xR1nthxq9CInCAdspFtpGg_DfAi1y3p';
 const app=document.querySelector('#app'), notice=document.querySelector('#notice');
 const invite=new URLSearchParams(location.hash.slice(1)).get('invite');
-if(invite){sessionStorage.setItem('fcInvite',invite);history.replaceState(null,'',location.pathname)}
+if(invite)sessionStorage.setItem('fcInvite',invite);
 const client=window.supabase?.createClient(url,key,{auth:{persistSession:true,autoRefreshToken:true}});
 let club={},extras={},lastClub=0,seatingRoomId=null,seatingSnapshot=null;let state,roomId=null,channel,mode='login',draft=[],denom=5,busy=false,refreshing=false,again=false,sentTick='',msgTimer,subscriptionId,chatOpen=false;
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -16,7 +16,8 @@ function entryScreen(title,content){
 function login(){
  const invited=!!sessionStorage.getItem('fcInvite');
  const identity=invited?input('name','Player name'):input('login','Email or player sign-in ID','text',localStorage.fcHandle||'');
- app.innerHTML=entryScreen(invited?'Take your seat':'Member sign-in',identity+input('password','Password','password')+(invited?agreement:'')+btn(invited?'enroll':'signin',invited?'Accept invitation':'Enter clubhouse')+(!invited?btn('owner-register','First-time owner setup','','secondary'):''));
+ const guidance=invited?'<p>Create your casino password (12–72 characters), then accept the invitation.</p>':'<p>Already a member? Enter your casino email or player sign-in ID. New players must open their personal invitation link first.</p>';
+ app.innerHTML=entryScreen(invited?'Take your seat':'Member sign-in',guidance+identity+input('password','Password','password')+(invited?agreement:'')+btn(invited?'enroll':'signin',invited?'Accept invitation':'Enter clubhouse')+(!invited?'<details><summary>Owner setup</summary><p>For the original owner account only.</p>'+btn('owner-register','First-time owner setup','','secondary')+'</details>':''));
 }
 function lobbyOverview(){
  const online=club.online||[], tables=state.tables.filter(t=>club[t.game]!==false&&t.status!=='finished');
@@ -130,11 +131,14 @@ app.addEventListener('click',async e=>{
  try{
  if(cmd==='owner-register'||cmd==='signin'){
  let email=val('login'),password=by('password').value;if(!email.includes('@'))email+='@friends-casino.invalid';
- const {data,error}=cmd==='signin'?await client.auth.signInWithPassword({email,password}):await client.auth.signUp({email,password,options:{emailRedirectTo:location.origin+location.pathname}});if(error)throw error;
+ const {data,error}=cmd==='signin'?await client.auth.signInWithPassword({email,password}):await client.auth.signUp({email,password,options:{emailRedirectTo:location.origin+location.pathname}});if(error){
+  if(cmd==='signin'&&error.code==='invalid_credentials')throw Error('Check your casino email or player sign-in ID and password. First time playing? Open your personal invitation link.');
+  throw error;
+ }
  if(!data.session){tell('Check your project email for confirmation, then return here and sign in.');return}
  }else if(cmd==='enroll'){
  let {data,error}=await client.functions.invoke('fc-enroll',{body:{token:sessionStorage.fcInvite,password:by('password').value,name:val('name'),accepted:by('agree').checked,version:'1'}});if(error)throw Error('Enrollment failed. Check the invitation, agreement and password (12–72 characters).');
- localStorage.fcHandle=data.handle;const session=await client.auth.setSession(data);if(session.error)throw session.error;sessionStorage.removeItem('fcInvite');tell('Save your sign-in ID: '+data.handle)
+ localStorage.fcHandle=data.handle;const session=await client.auth.setSession(data);if(session.error)throw session.error;sessionStorage.removeItem('fcInvite');if(invite)history.replaceState(null,'',location.pathname);tell('Save your sign-in ID: '+data.handle)
  }else if(cmd==='claim'){await rpc('fc_accept_owner',{display_name:val('name'),accepted:by('agree').checked,agreement_version:'1'})}
  else if(cmd==='logout'){await client.auth.signOut();state=null;roomId=null;seatingRoomId=null;subscribe();login();return}
  else if(cmd==='choose-seat'){
