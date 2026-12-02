@@ -13,10 +13,14 @@ async function rpc(name,args={}){const {data,error}=await client.rpc(name,args);
 function entryScreen(title,content){
  return '<section class="member-entry"><div class="salon-photo" aria-hidden="true"></div><div class="entry-form"><img class="club-mark" src="./icons/ace-180.png" alt=""><h1>'+title+'</h1>'+content+'</div></section>';
 }
+let entryMode;
 function login(){
  const invited=!!sessionStorage.getItem('fcInvite');
+ const currentMode=invited?'invite':'login';
+ if(entryMode===currentMode&&by('password'))return;
+ entryMode=currentMode;
  const identity=invited?input('name','Player name'):input('login','Email or player sign-in ID','text',localStorage.fcHandle||'');
- const guidance=invited?'<p>Create your casino password (12–72 characters), then accept the invitation.</p>':'<p>Already a member? Enter your casino email or player sign-in ID. New players must open their personal invitation link first.</p>';
+ const guidance=invited?'<p>Create your casino password (6–12 characters), then accept the invitation.</p>':'<p>Already a member? Enter your casino email or player sign-in ID. New players must open their personal invitation link first.</p>';
  app.innerHTML=entryScreen(invited?'Take your seat':'Member sign-in',guidance+identity+input('password','Password','password')+(invited?agreement:'')+btn(invited?'enroll':'signin',invited?'Accept invitation':'Enter clubhouse')+(!invited?'<details><summary>Owner setup</summary><p>For the original owner account only.</p>'+btn('owner-register','First-time owner setup','','secondary')+'</details>':''));
 }
 function lobbyOverview(){
@@ -137,7 +141,17 @@ app.addEventListener('click',async e=>{
  }
  if(!data.session){tell('Check your project email for confirmation, then return here and sign in.');return}
  }else if(cmd==='enroll'){
- let {data,error}=await client.functions.invoke('fc-enroll',{body:{token:sessionStorage.fcInvite,password:by('password').value,name:val('name'),accepted:by('agree').checked,version:'1'}});if(error)throw Error('Enrollment failed. Check the invitation, agreement and password (12–72 characters).');
+ const password=by('password').value,name=val('name'),accepted=by('agree').checked;
+ if(password.length<6||password.length>12)throw Error('Choose a password of 6–12 characters.');
+ if(!name||name.length>40)throw Error('Enter a player name of 1–40 characters.');
+ if(!accepted)throw Error('Check the box to accept the recreational-use agreement.');
+ const response=await fetch(url+'/functions/v1/fc-enroll',{
+  method:'POST',
+  headers:{apikey:key,'Content-Type':'application/json'},
+  body:JSON.stringify({token:sessionStorage.getItem('fcInvite'),password,name,accepted,version:'1'})
+ });
+ const data=await response.json();
+ if(!response.ok)throw Error(data.error||'Could not accept the invitation. Please try again.');
  localStorage.fcHandle=data.handle;const session=await client.auth.setSession(data);if(session.error)throw session.error;sessionStorage.removeItem('fcInvite');if(invite)history.replaceState(null,'',location.pathname);tell('Save your sign-in ID: '+data.handle)
  }else if(cmd==='claim'){await rpc('fc_accept_owner',{display_name:val('name'),accepted:by('agree').checked,agreement_version:'1'})}
  else if(cmd==='logout'){await client.auth.signOut();state=null;roomId=null;seatingRoomId=null;subscribe();login();return}
