@@ -24,3 +24,16 @@ body{background:#0c1715;color:#f5efe1}header{border-bottom-color:#79684466}heade
 #roulette-ball{position:absolute;top:3%;left:50%;width:clamp(8px,3.1cqw,15px);aspect-ratio:1;translate:-50% -50%;border-radius:50%;background:radial-gradient(circle at 32% 25%,white 8%,#f3ead2 43%,#b2a17f 78%,#746448);box-shadow:0 2px 5px #000}
 .roulette-felt{border-top:3px solid #8c633c;padding:12px clamp(8px,2.8vw,22px) 18px;background:radial-gradient(ellipse at top,#1d513c,#102c23 85%)}
 .roulette-felt h2{font-weight:400;margin-top:20px}.roulette-felt .board button{border-radius:3px}.roulette-felt .row{margin:9px 0}.roulette-history{color:#ecd9ad;font-size:14px}
+
+.roulette-outside{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;margin-top:5px}
+.roulette-felt .wager-cell{position:relative;min-width:0;min-height:44px;display:grid;place-items:center;padding:3px 2px;border:1px solid #9a9471;border-radius:4px;background:#235441;color:#fff6dd;font-weight:650;text-align:center;line-height:1.05}
+.roulette-felt .wager-cell.pocket-red{background:#872d2b}
+.roulette-felt .wager-cell.pocket-black{background:#1a2422}
+.roulette-felt .wager-cell.pocket-green{background:#176748}
+.roulette-felt .has-wager{align-content:space-between;gap:1px;box-shadow:inset 0 0 0 1px #e9cc84}
+.roulette-felt .has-wager .wager-label{font-size:11px}
+.wager-marker{display:inline-grid;place-items:center;min-width:27px;height:27px;padding:0 2px;border:3px dashed #fff2cc;border-radius:100px;background:#d5a44d;color:#19140d;box-shadow:0 2px 0 #805021,0 3px 5px #0009;font-size:11px;font-weight:800;line-height:1;font-variant-numeric:tabular-nums}
+.roulette-combos{display:flex;flex-wrap:wrap;gap:7px;padding:0;list-style:none}.roulette-combos li{display:flex;align-items:center;gap:7px;border:1px solid #97805a;border-radius:5px;padding:4px 6px}
+.roulette-outcome,.roulette-outcome-toast{background:#132b23;color:#fff2d0;border:1px solid #bc9758;border-radius:12px;padding:12px 16px;margin:12px 0;box-shadow:0 8px 24px #0007}
+.roulette-outcome h2,.roulette-outcome-toast h2{margin:0 0 4px;font:22px Georgia,serif;color:#efd39a}.roulette-outcome strong,.roulette-outcome-toast strong{display:block;font-size:23px}.roulette-outcome span,.roulette-outcome-toast span{display:block;margin-bottom:8px}
+.roulette-outcome-toast{position:fixed;z-index:5;bottom:max(12px,env(safe-area-inset-bottom));right:clamp(10px,4vw,44px);width:min(330px,calc(100vw - 20px));margin:0}

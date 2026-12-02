@@ -100,15 +100,63 @@ function roulette(room){
  const status=spinning?'Ball in play':result?'Winning number':room.phase==='betting'?'Betting closes in':'Ready to spin';
  spinStartedFrame=spinning?room.spin_started_at:null;
  return '<section class="roulette-room"><div class="roulette-stage"><div class="roulette-status" aria-live="polite"><span>'+status+'</span> <span id="clock"></span>'+(result?'<strong class="result-pocket pocket-'+pocketColor(result==='00'?'00':Number(result))+'">'+esc(result)+'</strong>':'')+'</div>'+rouletteWheel(room)+(canStart?btn('start',result?'Open next spin':'Open betting'):'')+'</div><div class="roulette-felt">'+
- rouletteBets(room)+(spinning?'':'<p class="roulette-history">Recent numbers · '+esc((extras.recent||[]).join(' · '))+'</p>'+tournament(room))+
+ rouletteBets(room)+(!spinning&&result?rouletteOutcome(room):'')+(spinning?'':'<p class="roulette-history">Recent numbers · '+esc((extras.recent||[]).join(' · '))+'</p>'+tournament(room))+
  '<h2>Players at the table</h2>'+seatMap(room,false,'<div class="table-lettering"><strong>Roulette</strong><span>'+room.seats.length+' / '+room.config.capacity+' seated</span></div>')+'</div></section>';
 }
 
-function rouletteBets(r){
- const american=r.config.american;
- const mine=r.seats.find(seat=>seat.id===state.id);
- const total=draft.reduce((sum,[,chips])=>sum+chips,0);
- return (r.phase==='betting'&&r.status==='open'&&!mine?.wager?'<div class="roulette-lock"><div><strong>'+total+' chips selected</strong><small><span data-roulette-clock></span> · '+r.config.min+'–'+r.config.max+' per spin</small></div><button type="button" data-cmd="bet" '+(total<r.config.min||total>r.config.max||total>mine?.chips?'disabled':'')+'>Lock wager</button></div><div class="row">'+[1,5,10,25,50,100].map(n=>btn('denom',n,n,'chip '+(n===denom?'chosen':''))).join('')+'</div><p>Tap a wager to add a chip.</p><div class="board">'+[0,...(american?['00']:[]),...Array.from({length:36},(_,i)=>i+1)].map(n=>btn('pick',n,'straight-'+n,n==0?'zero':red.includes(n)?'r':'')).join('')+'</div><div class="row">'+['red','black','odd','even','low','high','dozen-1','dozen-2','dozen-3','column-1','column-2','column-3'].map(n=>btn('pick',n,n,'secondary')).join('')+'</div><label>Combination wager<select id="combo">'+comboOptions(american).map(k=>'<option>'+k+'</option>').join('')+'</select></label>'+btn('combo','Add combination')+'<p>'+esc(draft.map(([k,a])=>k+' × '+a).join(' · ')||'No chips placed')+'</p><div class="row">'+btn('undo','Undo','','secondary')+btn('clear','Clear','','secondary')+btn('repeat','Repeat previous','','secondary')+'</div>':r.phase==='betting'&&mine?.wager?'<p class="roulette-confirmation">Wager locked · '+mine.wager+' chips</p>':r.phase==='waiting'?'<p class="roulette-confirmation">Open betting to begin. Pick a chip, tap a number or color, then lock your wager within 25 seconds.</p>':'');
+const outsideWagers={
+ red:'Red',black:'Black',odd:'Odd',even:'Even',low:'1–18',high:'19–36',
+ 'dozen-1':'1st dozen','dozen-2':'2nd dozen','dozen-3':'3rd dozen',
+ 'column-1':'Column 1','column-2':'Column 2','column-3':'Column 3'
+};
+function selectedWagers(){
+ const bets={};
+ for(const [spot,chips] of draft)bets[spot]=(bets[spot]||0)+chips;
+ return bets;
+}
+
+function wagerMarker(amount){
+ return amount?'<span class="wager-marker" aria-label="'+amount+' chips">'+amount+'</span>':'';
+}
+
+function rouletteBets(room){
+ const american=room.config.american;
+ const mine=room.seats.find(seat=>seat.id===state.id);
+ const locked=mine?.wager||0;
+ const betting=room.phase==='betting'&&room.status==='open'&&!locked;
+ const bets=locked?(room.my_roulette_bets||{}):betting?selectedWagers():{};
+ const total=locked||Object.values(bets).reduce((sum,chips)=>sum+chips,0);
+ const numbers=[0,...(american?['00']:[]),...Array.from({length:36},(_,i)=>i+1)];
+ const cell=(label,spot,color='')=>{
+  const amount=bets[spot]||0;
+  const content='<span class="wager-label">'+label+'</span>'+wagerMarker(amount);
+  const classes='wager-cell '+color+(amount?' has-wager':'');
+  return betting?btn('pick',content,spot,classes):'<div class="'+classes+'">'+content+'</div>';
+ };
+ const combinations=comboOptions(american).filter(spot=>bets[spot]);
+ const totalLine='<div class="roulette-lock"><div><strong>Total bet · '+total+' chips</strong><small>'+
+  (locked?'Wager locked':betting?'<span data-roulette-clock></span> · '+room.config.min+'–'+room.config.max+' per spin':'')+
+  '</small></div>'+(betting?'<button type="button" data-cmd="bet" '+(total<room.config.min||total>room.config.max||total>(mine?.chips??0)?'disabled':'')+'>Lock wager</button>':'')+'</div>';
+ return totalLine+
+  (betting?'<div class="row">'+[1,5,10,25,50,100].map(n=>btn('denom',n,n,'chip '+(n===denom?'chosen':''))).join('')+'</div>':'')+
+  '<div class="board">'+numbers.map(n=>cell(n,'straight-'+n,'pocket-'+pocketColor(n))).join('')+'</div>'+
+  '<div class="roulette-outside">'+Object.entries(outsideWagers).map(([key,label])=>cell(label,key,key==='red'||key==='black'?'pocket-'+key:'')).join('')+'</div>'+
+  (betting?'<label>Combination wager<select id="combo">'+comboOptions(american).map(key=>'<option>'+key+'</option>').join('')+'</select></label>'+btn('combo','Add combination'):'')+
+  (combinations.length?'<ul class="roulette-combos">'+combinations.map(key=>'<li>'+key+' '+wagerMarker(bets[key])+'</li>').join('')+'</ul>':'')+
+  (betting?'<div class="row">'+btn('undo','Undo','','secondary')+btn('clear','Clear','','secondary')+btn('repeat','Repeat previous','','secondary')+'</div>':'');
+}
+
+function rouletteOutcome(room){
+ const net=room.my_roulette_net;
+ if(typeof net!=='number')return '';
+ const wager=room.seats.find(seat=>seat.id===state.id)?.wager||0;
+ const title=net>0?'Congratulations!':net<0?'This spin was a loss':'You broke even';
+ const summary=net===0?'0 chips net':Math.abs(net)+' chips '+(net>0?'won':'lost');
+ const key='fcRouletteResult:'+state.id+':'+room.id;
+ const stamp=room.spin_started_at||String(room.round);
+ const detail='<strong>'+summary+'</strong><span>Total bet '+wager+' · Payout '+(wager+net)+' chips</span>';
+ const popup=localStorage.getItem(key)===stamp?'':'<aside class="roulette-outcome-toast" role="status"><h2>'+title+'</h2>'+detail+btn('dismiss-roulette','Dismiss','','secondary')+'</aside>';
+ return '<div class="roulette-outcome"><h2>'+title+'</h2>'+detail+'</div>'+popup;
 }
 function comboOptions(us){let a=[];for(let n=1;n<=36;n++){if(n%3)a.push('split-'+n+'-'+(n+1));if(n<=33)a.push('split-'+n+'-'+(n+3));if(n%3&&n<=33)a.push('corner-'+n);if(n%3===1){a.push('street-'+n);if(n<=31)a.push('line-'+n)}}return a.concat(us?['basket']:['split-0-1','split-0-2','split-0-3','trio-012','trio-023','first-four'])}
 function admin(){return '<details><summary>Administrator dashboard</summary><div class="grid"><section><h2>Invite a friend</h2>'+input('initial','Starting chips','number',1000)+input('days','Expires in days','number',7)+btn('invite','Generate invitation')+'<p id="inviteOut"></p></section><section><h2>Create a table</h2>'+input('title','Table name')+'<select id="game"><option>blackjack</option><option>roulette</option></select>'+input('rounds','Tournament rounds (0 for casual)','number',0)+input('starting','Tournament starting chips','number',1000)+input('capacity','Seats','number',15)+input('seconds','Blackjack decision time (seconds)','number',30)+input('min','Minimum wager','number',1)+input('max','Maximum wager','number',100)+input('decks','Decks','number',6)+'<label><input id="american" type="checkbox"> American roulette</label><label><input id="soft17" type="checkbox"> Dealer hits soft 17</label><label><input id="insurance" type="checkbox"> Offer insurance</label><label><input id="splitting" type="checkbox" checked> Allow splitting</label><label><input id="doubling" type="checkbox" checked> Allow doubling</label><label><input id="surrender" type="checkbox"> Allow surrender</label><label><input id="visible" type="checkbox" checked> Show face-up cards</label>'+btn('create','Create table')+'</section></div><section><h2>Players and chips</h2>'+btn('players','Load players')+'<div id="players"></div></section></details>'}
@@ -221,7 +269,12 @@ app.addEventListener('click',async e=>{
  else if(cmd==='players'){const rows=await rpc('fc_admin_players');by('players').innerHTML='<select id="target">'+rows.map(p=>'<option value="'+p.id+'">'+esc(p.name)+' · '+p.chips+' chips</option>').join('')+'</select>'+input('qty','Chips','number',100)+input('reason','Adjustment reason')+'<div class="row">'+['add','remove','reset'].map(c=>btn('adjust',c,c)).join('')+'</div><div class="row">'+['approve','suspend','mute','unmute','host','unhost','reset_all'].map(c=>btn('control',c.replace('_',' '),c,'secondary')).join('')+'</div>';return}
  else if(cmd==='adjust'){await rpc('fc_chip_adjust',{request_id:crypto.randomUUID(),player_id:val('target'),mode:v,amount:Number(val('qty')),reason:val('reason')});tell('Chip adjustment recorded')}
  else if(cmd==='denom'||cmd==='pick'||cmd==='combo'||cmd==='undo'||cmd==='clear'||cmd==='repeat'){if(cmd==='denom')denom=Number(v);if(cmd==='pick'||cmd==='combo')draft.push([cmd==='combo'?val('combo'):v,denom]);if(cmd==='undo')draft.pop();if(cmd==='clear')draft=[];if(cmd==='repeat')draft=JSON.parse(localStorage.getItem('fcPrevious'+roomId)||'[]');render();return}
- else if(cmd==='bet'){if(state.room.game==='blackjack')await action('bet',{amount:Number(val('amount')),insurance:!!by('insure')?.checked});else{let bets={};for(const [k,a] of draft)bets[k]=(bets[k]||0)+a;await action('bet',{bets});localStorage.setItem('fcPrevious'+roomId,JSON.stringify(draft));draft=[]}}
+ else if(cmd==='dismiss-roulette'){
+  const room=state.room;
+  localStorage.setItem('fcRouletteResult:'+state.id+':'+room.id,room.spin_started_at||String(room.round));
+  b.closest('.roulette-outcome-toast').remove();return;
+ }
+ else if(cmd==='bet'){if(state.room.game==='blackjack')await action('bet',{amount:Number(val('amount')),insurance:!!by('insure')?.checked});else{await action('bet',{bets:selectedWagers()});localStorage.setItem('fcPrevious'+roomId,JSON.stringify(draft));draft=[]}}
  else if(cmd==='send'){await action('chat',{body:val('message')});by('message').value=''}
  else if(cmd==='react'){let [mid,emoji]=v.split('|');await rpc('fc_react',{rid:roomId,mid:Number(mid),emoji})}
  else if(cmd==='control'){const target=roomId||val('target')||null;const args={body:val('announcement'),amount:Number(val('qty')),reason:val('reason'),name:val('brand'),logo:val('logo'),blackjack:by('enablebj')?.checked,roulette:by('enabler')?.checked,id:val('revokeid')};if(v==='reset_all'&&!confirm('Reset every persistent player balance to '+args.amount+' chips?'))return;let out=await rpc('fc_manage',{cmd:v,target,args});if(v==='inspect'){by('inspected').innerHTML='<p>Database: '+(out.size/1048576).toFixed(1)+' MiB of 500 MB. '+(out.size>400000000?'Approaching limit.':'')+'</p><label>Outstanding invitations<select id="revokeid">'+(out.invites||[]).map(i=>'<option value="'+i.id+'">'+esc(i.expires)+' · '+i.chips+' chips</option>').join('')+'</select></label>'+btn('control','Revoke selected','revoke')+'<h3>Recent adjustments</h3>'+out.audit.map(a=>'<p>'+esc(a.display_name)+' · '+esc(a.mode)+' '+a.amount+' · '+esc(a.reason)+'</p>').join('');return}lastClub=0;tell('Saved')}
