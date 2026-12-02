@@ -191,12 +191,90 @@ function render(){
 
 
  const chatText=by('message')?.value,focus=document.activeElement?.id;
- if(!r){app.innerHTML=lobbyOverview()+(state.chips>0?btn('cash-out','Cash out play chips','','secondary'):'')+(state.admin?admin()+chipActivityDashboard()+memberProfitLossDashboard()+management():'')+rules()+'<details><summary>Personal history</summary>'+state.history.map(h=>'<p>'+esc(h.name)+' · Round '+h.round_no+' · '+playMoney(h.net)+' play money</p>').join('')+'</details><details><summary>Tournament wins</summary>'+state.leaders.map(l=>'<p>'+esc(l.display_name)+' · '+l.wins+'</p>').join('')+'</details>'+(localStorage.fcHandle?'<p>Your sign-in ID: <code>'+esc(localStorage.fcHandle)+'</code></p>':'')+btn('logout','Sign out','','secondary');return}
+ if(!r){animateBlackjackDeal(null);app.innerHTML=lobbyOverview()+(state.chips>0?btn('cash-out','Cash out play chips','','secondary'):'')+(state.admin?admin()+chipActivityDashboard()+memberProfitLossDashboard()+management():'')+rules()+'<details><summary>Personal history</summary>'+state.history.map(h=>'<p>'+esc(h.name)+' · Round '+h.round_no+' · '+playMoney(h.net)+' play money</p>').join('')+'</details><details><summary>Tournament wins</summary>'+state.leaders.map(l=>'<p>'+esc(l.display_name)+' · '+l.wins+'</p>').join('')+'</details>'+(localStorage.fcHandle?'<p>Your sign-in ID: <code>'+esc(localStorage.fcHandle)+'</code></p>':'')+btn('logout','Sign out','','secondary');return}
  const mine=r.seats.find(s=>s.id===state.id),turn=r.turn===state.id;
  if(turn&&localStorage.fcSound==='yes'&&window.fcSoundTurn!==r.deadline){window.fcSoundTurn=r.deadline;try{const a=new AudioContext(),o=a.createOscillator(),g=a.createGain();g.gain.value=.05;o.connect(g);g.connect(a.destination);o.start();o.stop(a.currentTime+.12);o.onended=()=>a.close()}catch{}}
  app.innerHTML='<div class="row">'+btn('leave','← Lobby','','secondary')+'<small>'+esc(r.game.toUpperCase())+' · ROUND '+r.round+(r.config.rounds?' OF '+r.config.rounds:'')+'</small></div><h1>'+esc(r.name)+'</h1><div class="game">' + (r.game==='blackjack'?grandRoom(r,mine,turn,insured):roulette(r)) + '<details id="chat" '+(chatOpen||innerWidth>700?'open':'')+'><summary>Table chat</summary><div class="chatlog">'+r.chat.filter(m=>Date.parse(m.sent)>Date.now()-3600000).map(m=>'<p data-exp="'+(Date.parse(m.sent)+3600000)+'"><strong>'+esc(m.display_name)+'</strong> <small>'+new Date(m.sent).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'})+'</small><br>'+esc(m.body)+' '+esc(extras.reactions?.[m.id]||'')+' '+['👍','♥','🎉'].map(x=>btn('react',x,m.id+'|'+x,'secondary')).join('')+'</p>').join('')+'</div><textarea id="message" maxlength="500" placeholder="Message your table"></textarea><div class="row">'+btn('dictate','🎙 Dictate','','secondary')+btn('send','Send')+'</div></details></div>'+rules()+(club.host?hostControls():'');
- by('chat').ontoggle=()=>chatOpen=by('chat')?.open;by('message').value=chatText||'';if(focus)by(focus)?.focus();animateRoulette(r);timer()
+ by('chat').ontoggle=()=>chatOpen=by('chat')?.open;by('message').value=chatText||'';if(focus)by(focus)?.focus();animateRoulette(r);animateBlackjackDeal(r);timer()
 }
+function blackjackCards(cards, owner, hidden=false){
+ const visible=cards.map((value,index)=>card(value).replace('<span ','<span data-hand="'+esc(owner)+'" data-index="'+index+'" data-value="'+value+'" '));
+ if(hidden)visible.push('<span class="card back" data-hand="dealer" data-index="'+cards.length+'" data-value="hidden" aria-label="Face-down card"></span>');
+ return visible.join('');
+}
+
+let previousBlackjackHand=null;
+const dealingCards=new Map();
+function animateBlackjackDeal(room){
+ if(room?.game!=='blackjack'){
+  previousBlackjackHand=null;dealingCards.clear();return;
+ }
+ const table=document.querySelector('.grand-room');
+ const source=table?.querySelector('.deal-source');
+ if(!source)return;
+ const cards=Array.from(table.querySelectorAll('[data-hand]'));
+ const slot=card=>card.dataset.hand+':'+card.dataset.index;
+ const round=room.id+':'+room.round;
+ const previous=previousBlackjackHand?.round===round?previousBlackjackHand:null;
+ if(!previous)dealingCards.clear();
+ previousBlackjackHand={round,phase:room.phase,cards:new Map(cards.map(card=>[slot(card),card.dataset.value]))};
+ if(!previous||matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+ const now=performance.now();
+ const changed=cards.filter(card=>{
+  const old=previous.cards.get(slot(card));
+  return old!==card.dataset.value&&(old!==undefined||previous.phase==='betting'||previous.phase==='playing');
+ });
+ changed.sort((a,b)=>Number(a.dataset.index)-Number(b.dataset.index)||
+  Number(a.dataset.hand==='dealer')-Number(b.dataset.hand==='dealer'));
+ const stagger=Math.min(150,950/Math.max(changed.length-1,1));
+ changed.forEach((card,index)=>{
+  const flip=previous.cards.get(slot(card))==='hidden';
+  dealingCards.set(slot(card),{starts:now+index*stagger,value:card.dataset.value,flip});
+ });
+
+ const origin=source.getBoundingClientRect();
+ const passes=[];
+ for(const card of cards){
+  const event=dealingCards.get(slot(card));
+  if(!event||event.value!==card.dataset.value)continue;
+  const elapsed=now-event.starts;
+  const duration=event.flip?310:460;
+  if(elapsed>=duration){dealingCards.delete(slot(card));continue}
+  const target=card.getBoundingClientRect();
+  const dx=origin.left-target.left-target.width/2;
+  const dy=origin.top-target.top-target.height/2;
+  const frames=event.flip?[
+   {scale:'0.04 1',opacity:0},{scale:'1 1',opacity:1}
+  ]:[
+   {translate:dx+'px '+dy+'px',scale:'.72',rotate:'-13deg',opacity:0},
+   {translate:dx+'px '+dy+'px',scale:'.72',rotate:'-13deg',opacity:1,offset:.13},
+   {translate:'0 0',scale:'1',rotate:'0deg',opacity:1}
+  ];
+  const animation=card.animate(frames,{duration,delay:Math.max(0,-elapsed),fill:'backwards',easing:'cubic-bezier(.21,.64,.28,1)'});
+  if(elapsed>0)animation.currentTime=elapsed;
+  if(!event.flip)passes.push(event.starts);
+ }
+ const hand=table.querySelector('.dealer-reaching-hand');
+ if(hand&&passes.length){
+  const starts=passes.sort((a,b)=>a-b);
+  const first=starts[0];
+  const pulses=[];
+  for(const start of starts)if(!pulses.length||start-pulses.at(-1)>=125)pulses.push(start);
+  const duration=starts.at(-1)-first+170;
+  const frames=[];
+  for(const start of pulses){
+   const offset=(start-first)/duration;
+   frames.push(
+    {opacity:0,transform:'translate(29%,-15%) rotate(-7deg)',offset},
+    {opacity:1,transform:'translate(-7%,7%) rotate(2deg)',offset:offset+55/duration},
+    {opacity:0,transform:'translate(23%,-10%) rotate(-6deg)',offset:offset+120/duration}
+   );
+  }
+  const gesture=hand.animate(frames,{duration,delay:Math.max(0,first-now),easing:'ease-out'});
+  if(now>first)gesture.currentTime=now-first;
+ }
+}
+
 function grandRoom(r,mine,turn,insured){
  const bet=mine?.wager||0, others=r.seats.filter(s=>s.id!==state.id);
  let controls='';
@@ -213,7 +291,7 @@ function grandRoom(r,mine,turn,insured){
  }
  const active=r.seats.find(s=>s.id===r.turn);
  const status=r.status!=='open'?r.status:turn?'Your turn':active?active.name+' is playing':r.phase==='settled'?r.result:r.phase==='betting'?(bet?'Wager locked':'Place your wager'):'Ready to deal';
- return '<section class="grand-room"><img class="host-scene" src="./images/grand-room.webp" alt="Your dealer at the Grand Room blackjack table"><div class="grand-felt"><div class="grand-hand" aria-label="Dealer hand">'+r.dealer.map(card).join('')+(r.phase==='playing'?'<span class="card back" aria-label="Face-down card"></span>':'')+'</div>'+seatMap(r,false,'<div class="table-lettering"><strong>Blackjack</strong><span>Pays 3 to 2</span><small>Dealer '+(r.config.soft17?'hits':'stands on')+' soft 17</small></div><div class="grand-hand" aria-label="Your hand">'+(mine?.cards||[]).map(card).join('')+(bet?'<span class="table-chip" title="Play wager">'+playMoney(bet)+'</span>':'')+'</div><div class="grand-seat">'+esc(mine?.name||state.name)+' · '+playMoney(mine?.chips??state.chips)+' play'+(r.phase==='settled'&&mine?' · '+esc(mine.action):'')+'</div>')+'</div><div class="grand-rail"></div><div class="grand-controls"><b>'+esc(status)+'</b> <span id="clock"></span><div class="grand-buttons">'+controls+'</div>'+sessionWinLimit(r)+blackjackFeeNote(r)+'</div>'+tournament(r)+(others.length?'<details><summary>Other players ('+others.length+')</summary>'+others.map(s=>'<div class="seat"><strong>'+esc(s.name)+'</strong> · '+playMoney(s.chips)+' play · '+esc(s.action)+' · wager '+playMoney(s.wager)+'<div>'+s.cards.map(card).join('')+'</div></div>').join('')+'</details>':'')+'</section>';
+ return '<section class="grand-room"><div class="dealer-scene"><img class="host-scene" src="./images/grand-room.webp" alt="Your dealer at the Grand Room blackjack table"><img class="dealer-reaching-hand" src="./images/dealer-hand.webp" alt="" aria-hidden="true"><span class="deal-source" aria-hidden="true"></span></div><div class="grand-felt"><div class="grand-hand" aria-label="Dealer hand">'+blackjackCards(r.dealer,'dealer',r.phase==='playing')+'</div>'+seatMap(r,false,'<div class="table-lettering"><strong>Blackjack</strong><span>Pays 3 to 2</span><small>Dealer '+(r.config.soft17?'hits':'stands on')+' soft 17</small></div><div class="grand-hand" aria-label="Your hand">'+blackjackCards(mine?.cards||[],state.id)+(bet?'<span class="table-chip" title="Play wager">'+playMoney(bet)+'</span>':'')+'</div><div class="grand-seat">'+esc(mine?.name||state.name)+' · '+playMoney(mine?.chips??state.chips)+' play'+(r.phase==='settled'&&mine?' · '+esc(mine.action):'')+'</div>')+'</div><div class="grand-rail"></div><div class="grand-controls"><b>'+esc(status)+'</b> <span id="clock"></span><div class="grand-buttons">'+controls+'</div>'+sessionWinLimit(r)+blackjackFeeNote(r)+'</div>'+tournament(r)+(others.length?'<details><summary>Other players ('+others.length+')</summary>'+others.map(s=>'<div class="seat"><strong>'+esc(s.name)+'</strong> · '+playMoney(s.chips)+' play · '+esc(s.action)+' · wager '+playMoney(s.wager)+'<div>'+s.cards.map(card).join('')+'</div></div>').join('')+'</details>':'')+'</section>';
 }
 function seatMap(table, choosing, center){
  const players=new Map(table.seats.map(seat=>[seat.seat_no,seat]));
@@ -223,7 +301,7 @@ function seatMap(table, choosing, center){
   const player=players.get(number);
   if(player){
    const current=player.id===state.id, active=table.turn===player.id && !!player.id;
-   spots.push('<li class="table-spot occupied'+(active?' active-seat':'')+(current?' your-seat':'')+'"><span class="spot-number">Seat '+number+'</span><strong>'+esc(player.name)+(current?' (you)':'')+'</strong></li>');
+   spots.push('<li class="table-spot occupied'+(active?' active-seat':'')+(current?' your-seat':'')+'"><span class="spot-number">Seat '+number+'</span><strong>'+esc(player.name)+(current?' (you)':'')+'</strong>'+(table.game==='blackjack'&&!current&&player.cards?.length?'<div class="seat-hand" aria-label="Hand of '+esc(player.name)+'">'+blackjackCards(player.cards,player.id)+'</div>':'')+'</li>');
   }else if(choosing&&table.available){
    spots.push('<li>'+btn('take-seat','<span class="spot-number">Seat '+number+'</span><strong>Take seat</strong>',number,'table-spot open-spot')+'</li>');
   }else{
@@ -325,7 +403,7 @@ app.addEventListener('click',async e=>{
  await refresh();
  }catch(err){tell(err.message||'Please reconnect and try again.')}finally{busy=false;b.disabled=false}
 });
-if(client){client.auth.onAuthStateChange(event=>{if(event==='SIGNED_OUT'){roomId=null;seatingRoomId=null;state=null;login()}});refresh()}else app.textContent='The sign-in service could not load. Reconnect and reload.';
+if(client){client.auth.onAuthStateChange(event=>{if(event==='SIGNED_OUT'){roomId=null;seatingRoomId=null;state=null;animateBlackjackDeal(null);login()}});refresh()}else app.textContent='The sign-in service could not load. Reconnect and reload.';
 if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{});
 
 function chipActivityDashboard(){
