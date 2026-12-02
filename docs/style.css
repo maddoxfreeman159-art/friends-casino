@@ -37,3 +37,4 @@ body{background:#0c1715;color:#f5efe1}header{border-bottom-color:#79684466}heade
 .roulette-outcome,.roulette-outcome-toast{background:#132b23;color:#fff2d0;border:1px solid #bc9758;border-radius:12px;padding:12px 16px;margin:12px 0;box-shadow:0 8px 24px #0007}
 .roulette-outcome h2,.roulette-outcome-toast h2{margin:0 0 4px;font:22px Georgia,serif;color:#efd39a}.roulette-outcome strong,.roulette-outcome-toast strong{display:block;font-size:23px}.roulette-outcome span,.roulette-outcome-toast span{display:block;margin-bottom:8px}
 .roulette-outcome-toast{position:fixed;z-index:5;bottom:max(12px,env(safe-area-inset-bottom));right:clamp(10px,4vw,44px);width:min(330px,calc(100vw - 20px));margin:0}
+.session-win-limit{color:#ecd9ad;font-size:14px;margin:10px 0 4px}
