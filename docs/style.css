@@ -85,3 +85,16 @@ body{background:#0c1715;color:#f5efe1}header{border-bottom-color:#79684466}heade
 }
 #home-screen-dialog::backdrop { background: rgb(0 0 0 / 70%); }
 #home-screen-dialog h2 { margin: .75rem 0 .5rem; }
+
+.blackjack-hand-total {
+ display: inline-block;
+ align-self: center;
+ padding: .15em .5em;
+ border: 1px solid #796844;
+ border-radius: 999px;
+ background: #152521;
+ color: #f5dfae;
+ font-size: .7rem;
+ font-weight: 700;
+ white-space: nowrap;
+}
