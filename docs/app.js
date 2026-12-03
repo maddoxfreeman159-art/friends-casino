@@ -206,6 +206,8 @@ function blackjackCards(cards, owner, hidden=false){
 
 let previousBlackjackHand=null;
 const dealingCards=new Map();
+const blackjackDealSpacing=900,blackjackCardTravel=1350,blackjackHandPass=840;
+const dealerReach=(x,y)=>({x:Math.max(-62,Math.min(36,x*.2)),y:Math.max(-12,Math.min(42,y*.23))});
 function animateBlackjackDeal(room){
  if(room?.game!=='blackjack'){
   previousBlackjackHand=null;dealingCards.clear();return;
@@ -227,10 +229,11 @@ function animateBlackjackDeal(room){
  });
  changed.sort((a,b)=>Number(a.dataset.index)-Number(b.dataset.index)||
   Number(a.dataset.hand==='dealer')-Number(b.dataset.hand==='dealer'));
- const stagger=Math.min(320,3400/Math.max(changed.length-1,1));
+ const afterQueuedPasses=Array.from(dealingCards.values()).reduce((start,event)=>
+  event.flip?start:Math.max(start,event.starts+blackjackDealSpacing),now);
  changed.forEach((card,index)=>{
   const flip=previous.cards.get(slot(card))==='hidden';
-  dealingCards.set(slot(card),{starts:now+index*stagger,value:card.dataset.value,flip});
+  dealingCards.set(slot(card),{starts:afterQueuedPasses+index*blackjackDealSpacing,value:card.dataset.value,flip});
  });
 
  const origin=source.getBoundingClientRect();
@@ -239,19 +242,24 @@ function animateBlackjackDeal(room){
   const event=dealingCards.get(slot(card));
   if(!event||event.value!==card.dataset.value)continue;
   const elapsed=now-event.starts;
-  const duration=event.flip?430:720;
+  const duration=event.flip?620:blackjackCardTravel;
   if(elapsed>=duration){dealingCards.delete(slot(card));continue}
   const target=card.getBoundingClientRect();
   const dx=origin.left-target.left-target.width/2;
   const dy=origin.top-target.top-target.height/2;
+  const reach=dealerReach(-dx,-dy);
+  const from=dx+'px '+dy+'px';
+  const held=(dx+reach.x)+'px '+(dy+reach.y)+'px';
   const frames=event.flip?[
    {scale:'0.04 1',opacity:0},{scale:'1 1',opacity:1}
   ]:[
-   {translate:dx+'px '+dy+'px',scale:'.72',rotate:'-13deg',opacity:0},
-   {translate:dx+'px '+dy+'px',scale:'.72',rotate:'-13deg',opacity:1,offset:.13},
-   {translate:'0 0',scale:'1',rotate:'0deg',opacity:1}
+   {translate:from,scale:'.79',rotate:'-13deg',opacity:0,offset:0},
+   {translate:from,scale:'.79',rotate:'-13deg',opacity:0,offset:.22},
+   {translate:from,scale:'.79',rotate:'-13deg',opacity:1,offset:.27,easing:'ease-in-out'},
+   {translate:held,scale:'.86',rotate:'-7deg',opacity:1,offset:.43,easing:'ease-out'},
+   {translate:'0 0',scale:'1',rotate:'0deg',opacity:1,offset:1}
   ];
-  const animation=card.animate(frames,{duration,delay:Math.max(0,-elapsed),fill:'backwards',easing:'cubic-bezier(.21,.64,.28,1)'});
+  const animation=card.animate(frames,{duration,delay:Math.max(0,-elapsed),fill:'backwards'});
   if(elapsed>0)animation.currentTime=elapsed;
   if(!event.flip)passes.push({starts:event.starts,x:-dx,y:-dy});
  }
@@ -259,21 +267,24 @@ function animateBlackjackDeal(room){
  if(hand&&passes.length){
   passes.sort((a,b)=>a.starts-b.starts);
   const first=passes[0].starts;
-  const pulses=[];
-  for(const pass of passes)if(!pulses.length||pass.starts-pulses.at(-1).starts>=225)pulses.push(pass);
-  const duration=passes.at(-1).starts-first+240;
+  const duration=passes.at(-1).starts-first+blackjackHandPass;
   const frames=[];
-  for(const pass of pulses){
-   const offset=(pass.starts-first)/duration;
-   const reachX=Math.max(-55,Math.min(35,pass.x*.18));
-   const reachY=Math.max(-12,Math.min(40,pass.y*.2));
+  for(const pass of passes){
+   const offset=pass.starts-first;
+   const reach=dealerReach(pass.x,pass.y);
+   const resting='translate(14px,-12px) rotate(-5deg)';
+   const touching='translate(0,0) rotate(0deg)';
+   const extended='translate('+reach.x+'px,'+reach.y+'px) rotate(4deg)';
    frames.push(
-    {opacity:0,transform:'translate(15px,-10px) rotate(-5deg)',offset},
-    {opacity:1,transform:'translate('+reachX+'px,'+reachY+'px) rotate(3deg)',offset:offset+90/duration},
-    {opacity:0,transform:'translate(17px,-8px) rotate(-5deg)',offset:offset+215/duration}
+    {opacity:0,transform:resting,offset:offset/duration},
+    {opacity:1,transform:touching,offset:(offset+210)/duration,easing:'ease-in-out'},
+    {opacity:1,transform:touching,offset:(offset+350)/duration,easing:'ease-in-out'},
+    {opacity:1,transform:extended,offset:(offset+580)/duration,easing:'ease-in-out'},
+    {opacity:.85,transform:extended,offset:(offset+665)/duration},
+    {opacity:0,transform:resting,offset:(offset+blackjackHandPass)/duration}
    );
   }
-  const gesture=hand.animate(frames,{duration,delay:Math.max(0,first-now),easing:'ease-out'});
+  const gesture=hand.animate(frames,{duration,delay:Math.max(0,first-now)});
   if(now>first)gesture.currentTime=now-first;
  }
 }
