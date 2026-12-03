@@ -43,3 +43,29 @@ body{background:#0c1715;color:#f5efe1}header{border-bottom-color:#79684466}heade
 .denomination-tray{width:100%;gap:8px}.grand-buttons .denomination-tray{justify-content:center}.denomination-tray .chip,.grand-buttons .denomination-tray .chip{width:45px;height:45px;min-width:0;flex:none;padding:0;border-radius:50%;border:3px dashed #ffedc4;color:white;text-shadow:0 1px 2px #0009;font-size:14px;font-weight:800;box-shadow:0 2px 3px #0007}.denomination-tray .chip-10,.grand-buttons .chip-10{background:#335d45}.denomination-tray .chip-25,.grand-buttons .chip-25{background:#873f43}.denomination-tray .chip-50,.grand-buttons .chip-50{background:#3e547d}.denomination-tray .chip-100,.grand-buttons .chip-100{background:#513b65}.denomination-tray .chip-300,.grand-buttons .chip-300{background:#9a5d26}.denomination-tray .chip-500,.grand-buttons .chip-500{background:#262b31}.blackjack-bet{display:grid;gap:3px;text-align:left}.wager-marker{font-size:10px}
 .dealer-scene{position:relative}.dealer-scene .dealer-reaching-hand{position:absolute;z-index:4;right:-1%;bottom:-10%;width:34%;height:auto;opacity:0;pointer-events:none}.deal-source{position:absolute;right:25%;bottom:-1%;pointer-events:none}.grand-room [data-hand]{position:relative;z-index:3;animation:none}.seat-hand{display:flex;justify-content:center;flex-wrap:wrap;margin-top:3px}.seat-hand .card{width:22px;height:29px;margin:1px;border-radius:3px;font-size:10px;transform:none}
 .seat-hand .card{width:clamp(23px,3.8vw,36px);height:clamp(31px,5vw,48px);font-size:clamp(11px,1.5vw,16px)}.split-hand{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:2px;padding:3px}.split-hand small{display:block;flex-basis:100%;font-size:10px;text-align:center;color:#eed7a2}.grand-controls #clock{color:#ffe4a4;font-variant-numeric:tabular-nums;font-size:18px}
+
+.grand-room.emerald-room{overflow:visible;background:#171712;box-shadow:0 18px 45px #0007}
+.emerald-table{position:relative;aspect-ratio:1.6;isolation:isolate;border-radius:inherit;overflow:hidden;background:#0d2a20;container-type:inline-size}
+.emerald-art{position:absolute;inset:0 auto auto 0;width:100%;aspect-ratio:1.599}
+.emerald-art>img:first-child{width:100%;height:100%;display:block}
+.emerald-art .deal-source{left:78%;top:51%;bottom:auto;right:auto}
+.emerald-art .dealer-reaching-hand{position:absolute;left:76%;top:24%;width:25%;height:auto;opacity:0;z-index:4;pointer-events:none}
+.emerald-dealer-cards{position:absolute;left:50%;top:52%;transform:translate(-50%,-25%);margin:0;flex-wrap:wrap;width:min(52%,280px)}
+.emerald-felt-type{position:absolute;top:61%;left:50%;translate:-50% 0;text-align:center;color:#e4c18699;font:clamp(8px,1.7cqw,15px) Georgia,serif;letter-spacing:.12em;white-space:nowrap;pointer-events:none}
+.emerald-felt-type span{display:block;font-size:.8em;letter-spacing:.08em}
+.emerald-seats{list-style:none;position:absolute;inset:0;margin:0;padding:0;pointer-events:none}
+.emerald-spot{position:absolute;left:var(--seat-x);top:var(--seat-y);width:19%;translate:-50% -100%;display:grid;justify-items:center;align-content:end;gap:3px;text-align:center;pointer-events:none}
+.emerald-position-0{--seat-x:13%;--seat-y:70%}.emerald-position-1{--seat-x:30%;--seat-y:86%}.emerald-position-2{--seat-x:50%;--seat-y:96%}.emerald-position-3{--seat-x:70%;--seat-y:86%}.emerald-position-4{--seat-x:87%;--seat-y:70%}
+.emerald-seat-label,.emerald-open{max-width:100%;border:1px solid #a88759a0;background:#151b17ef;border-radius:8px;padding:4px 7px;color:#f6e3ae;font-size:clamp(9px,2.25cqw,14px);line-height:1.23;overflow-wrap:anywhere}
+.emerald-you .emerald-seat-label{border-color:#e8bf70;background:#312716}.emerald-turn .emerald-seat-label{outline:2px solid #efc874;box-shadow:0 0 12px #efc87460}
+.emerald-seat-label small{font-size:.8em;color:#e6c885}.emerald-open{opacity:.76}
+.emerald-cards,.emerald-seat-meta{display:flex;justify-content:center;gap:2px;flex-wrap:wrap;max-width:100%}.emerald-seat-meta{gap:4px;margin-top:3px;align-items:center;font-size:.9em}
+.emerald-table .card{width:clamp(17px,4.5cqw,42px);height:clamp(24px,6.15cqw,58px);font-size:clamp(9px,2.45cqw,23px);margin:1px;flex:none}
+.emerald-table .split-hand{gap:0;padding:1px}.emerald-table .split-hand small{font-size:8px}
+.emerald-wager{border-radius:8px;background:#754a25;color:#fff2c4;padding:1px 4px}.emerald-result{color:#eadcb3}.emerald-result.result-won{color:#aef0ba}.emerald-result.result-lost{color:#ffc0aa}
+.emerald-take-seat{pointer-events:auto;min-height:44px;width:100%;padding:4px;font-size:clamp(9px,2.15cqw,13px);line-height:1.14;color:#f7dd9f;background:#173329;border:1px solid #d9b76f;border-radius:10px}
+.emerald-take-seat strong{display:block;margin-top:2px}
+.emerald-controls{position:sticky;z-index:5;bottom:0;background:#1a201af5;border-top:1px solid #98784a;border-radius:0 0 12px 12px;padding-bottom:max(10px,env(safe-area-inset-bottom))}
+.emerald-status{display:flex;justify-content:center;align-items:center;gap:10px;margin-bottom:5px}
+.blackjack-actions{display:flex;justify-content:center;width:100%;gap:7px;flex-wrap:wrap}.emerald-controls .blackjack-actions button{flex:1 1 70px;min-width:0;padding:8px 5px}
+@media(max-width:650px){.emerald-table{aspect-ratio:1.13;background:radial-gradient(ellipse at 50% 20%,#1c4937,#102d23 74%,#39271a 76%,#21150e 92%)}.emerald-art>img:first-child{mask-image:linear-gradient(#000 75%,#000b 88%,transparent 100%)}.emerald-dealer-cards{top:40%}.emerald-felt-type{top:54%}.emerald-position-0{--seat-x:12%;--seat-y:65%}.emerald-position-1{--seat-x:30%;--seat-y:78%}.emerald-position-2{--seat-x:50%;--seat-y:95%;width:28%}.emerald-position-3{--seat-x:70%;--seat-y:78%}.emerald-position-4{--seat-x:88%;--seat-y:65%}.emerald-you .card{width:clamp(25px,7cqw,35px);height:clamp(35px,9cqw,48px);font-size:clamp(12px,3.3cqw,17px)}.emerald-controls{padding:8px;}.emerald-controls .denomination-tray{gap:4px}}

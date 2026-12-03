@@ -227,7 +227,7 @@ function animateBlackjackDeal(room){
  });
  changed.sort((a,b)=>Number(a.dataset.index)-Number(b.dataset.index)||
   Number(a.dataset.hand==='dealer')-Number(b.dataset.hand==='dealer'));
- const stagger=Math.min(260,2350/Math.max(changed.length-1,1));
+ const stagger=Math.min(320,3400/Math.max(changed.length-1,1));
  changed.forEach((card,index)=>{
   const flip=previous.cards.get(slot(card))==='hidden';
   dealingCards.set(slot(card),{starts:now+index*stagger,value:card.dataset.value,flip});
@@ -253,22 +253,24 @@ function animateBlackjackDeal(room){
   ];
   const animation=card.animate(frames,{duration,delay:Math.max(0,-elapsed),fill:'backwards',easing:'cubic-bezier(.21,.64,.28,1)'});
   if(elapsed>0)animation.currentTime=elapsed;
-  if(!event.flip)passes.push(event.starts);
+  if(!event.flip)passes.push({starts:event.starts,x:-dx,y:-dy});
  }
  const hand=table.querySelector('.dealer-reaching-hand');
  if(hand&&passes.length){
-  const starts=passes.sort((a,b)=>a-b);
-  const first=starts[0];
+  passes.sort((a,b)=>a.starts-b.starts);
+  const first=passes[0].starts;
   const pulses=[];
-  for(const start of starts)if(!pulses.length||start-pulses.at(-1)>=180)pulses.push(start);
-  const duration=starts.at(-1)-first+240;
+  for(const pass of passes)if(!pulses.length||pass.starts-pulses.at(-1).starts>=225)pulses.push(pass);
+  const duration=passes.at(-1).starts-first+240;
   const frames=[];
-  for(const start of pulses){
-   const offset=(start-first)/duration;
+  for(const pass of pulses){
+   const offset=(pass.starts-first)/duration;
+   const reachX=Math.max(-55,Math.min(35,pass.x*.18));
+   const reachY=Math.max(-12,Math.min(40,pass.y*.2));
    frames.push(
-    {opacity:0,transform:'translate(29%,-15%) rotate(-7deg)',offset},
-    {opacity:1,transform:'translate(-7%,7%) rotate(2deg)',offset:offset+76/duration},
-    {opacity:0,transform:'translate(23%,-10%) rotate(-6deg)',offset:offset+176/duration}
+    {opacity:0,transform:'translate(15px,-10px) rotate(-5deg)',offset},
+    {opacity:1,transform:'translate('+reachX+'px,'+reachY+'px) rotate(3deg)',offset:offset+90/duration},
+    {opacity:0,transform:'translate(17px,-8px) rotate(-5deg)',offset:offset+215/duration}
    );
   }
   const gesture=hand.animate(frames,{duration,delay:Math.max(0,first-now),easing:'ease-out'});
@@ -290,12 +292,48 @@ function grandRoom(r,mine,turn,insured){
     (r.config.insurance?'<label><input id="insure" type="checkbox" '+(insured?'checked':'')+'> Insure against a dealer blackjack</label>':'')+
     '<button type="button" data-cmd="bet" '+(valid?'':'disabled')+'>'+(r.deadline?'Join hand':'Lock bet and start countdown')+'</button>'+btn('blackjack-clear','Clear','','secondary');
   }
-  if(turn)controls=['hit','stand',...(r.config.doubling!==false?['double']:[]),...(r.config.splitting!==false?['split']:[]),...(r.config.surrender?['surrender']:[])].map(a=>btn(a,a==='double'?'Double down':a[0].toUpperCase()+a.slice(1))).join('');
+  if(turn)controls='<div class="blackjack-actions">'+['hit','stand',...(r.config.doubling!==false?['double']:[]),...(r.config.splitting!==false?['split']:[]),...(r.config.surrender?['surrender']:[])].map(a=>btn(a,a==='double'?'Double down':a[0].toUpperCase()+a.slice(1))).join('')+'</div>';
  }
  const active=r.seats.find(s=>s.id===r.turn);
  const status=r.status!=='open'?r.status:turn?'Your turn':active?active.name+' is playing':r.phase==='settled'?r.result:r.phase==='betting'?(bet?'Wager locked':r.deadline?'Join this hand':'First bet starts the 15-second countdown'):'First bet starts the 15-second countdown';
+ if(r.config.capacity===5){
+  return '<section class="grand-room emerald-room">'+emeraldTable(r,mine,false)+
+   '<div class="grand-controls emerald-controls"><div class="emerald-status"><strong>'+esc(status)+'</strong> <span id="clock"></span></div>'+
+   '<div class="grand-buttons">'+controls+'</div>'+sessionWinLimit(r)+blackjackFeeNote(r)+'</div>'+tournament(r)+'</section>';
+ }
  return '<section class="grand-room"><div class="dealer-scene"><img class="host-scene" src="./images/grand-room.webp" alt="Your dealer at the Grand Room blackjack table"><img class="dealer-reaching-hand" src="./images/dealer-hand.webp" alt="" aria-hidden="true"><span class="deal-source" aria-hidden="true"></span></div><div class="grand-felt"><div class="grand-hand" aria-label="Dealer hand">'+blackjackCards(r.dealer,'dealer',r.phase==='playing')+'</div>'+seatMap(r,false,'<div class="table-lettering"><strong>Blackjack</strong><span>Pays 3 to 2</span><small>Dealer '+(r.config.soft17?'hits':'stands on')+' soft 17</small></div><div class="grand-hand" aria-label="Your hand">'+blackjackPlayerCards(mine)+(bet?'<span class="table-chip" title="Play wager">'+playMoney(bet)+'</span>':'')+'</div><div class="grand-seat">'+esc(mine?.name||state.name)+' · '+playMoney(mine?.chips??state.chips)+' play'+(r.phase==='settled'&&mine?' · '+esc(mine.action):'')+'</div>')+'</div><div class="grand-rail"></div><div class="grand-controls"><b>'+esc(status)+'</b> <span id="clock"></span><div class="grand-buttons">'+controls+'</div>'+sessionWinLimit(r)+blackjackFeeNote(r)+'</div>'+tournament(r)+'</section>';
 }
+function emeraldTable(room,mine,choosing){
+ const players=new Map(room.seats.map(player=>[player.seat_no,player]));
+ const seatNumbers=[1,2,3,4,5];
+ const slots=mine?seatNumbers.map((_,index)=>(mine.seat_no+index+2)%5+1):seatNumbers;
+ const spot=(number,index)=>{
+  const player=players.get(number);
+  const current=player?.id===mine?.id&&!!mine;
+  const active=player?.id===room.turn&&!!room.turn;
+  const style=' emerald-position-'+index;
+  if(!player){
+   const open=choosing&&room.available?btn('take-seat','Seat '+number+'<strong>Take seat</strong>',number,'emerald-take-seat'):'<span class="emerald-open">Seat '+number+' · Open</span>';
+   return '<li class="emerald-spot'+style+'">'+open+'</li>';
+  }
+  const status={won:'Won',lost:'Lost',push:'Push','win capped':'Win capped',ready:'Bet locked'}[player.action];
+  const label='<strong>'+esc(player.name)+(current?'<small> · You</small>':'')+'</strong>';
+  const cards=blackjackPlayerCards(player);
+  const wager=player.wager?'<span class="emerald-wager">'+playMoney(player.wager)+'</span>':'';
+  return '<li class="emerald-spot'+style+(current?' emerald-you':'')+(active?' emerald-turn':'')+'">'+
+   (cards?'<div class="emerald-cards">'+cards+'</div>':'')+
+   '<div class="emerald-seat-label">'+label+(wager||status?'<div class="emerald-seat-meta">'+wager+
+    (status?'<span class="emerald-result result-'+esc(player.action==='win capped'?'cap':player.action)+'">'+status+'</span>':'')+
+    '</div>':'')+'</div></li>';
+ };
+ const dealer=choosing?'':blackjackCards(room.dealer,'dealer',room.phase==='playing');
+ return '<div class="emerald-table"><div class="emerald-art"><img src="./images/emerald-table.webp" alt="Dealer, card shoe, and curved green blackjack table">'+
+  '<span class="deal-source" aria-hidden="true"></span><img class="dealer-reaching-hand" src="./images/dealer-hand.webp" alt="" aria-hidden="true"></div>'+
+  (dealer?'<div class="grand-hand emerald-dealer-cards" aria-label="Dealer hand">'+dealer+'</div>':'')+
+  '<div class="emerald-felt-type" aria-hidden="true"><b>BLACKJACK</b><span>Pays 3 to 2</span></div>'+
+  '<ol class="emerald-seats" aria-label="Blackjack seats">'+slots.map(spot).join('')+'</ol></div>';
+}
+
 function blackjackPlayerCards(player){
  if(!player?.cards?.length)return '';
  const split=player.split_cards||[];
@@ -335,6 +373,11 @@ async function refreshSeating(){
  const snapshot=JSON.stringify(table);
  if(snapshot===seatingSnapshot)return;
  seatingSnapshot=snapshot;
+ if(table.game==='blackjack'&&table.config.capacity===5){
+  app.innerHTML='<div class="row">'+btn('back-seats','← Lobby','','secondary')+'</div><h1>'+esc(table.name)+'</h1><section class="grand-room emerald-room seating-preview">'+emeraldTable(table,null,true)+
+   '<div class="grand-controls"><h2>'+(table.available?'Choose your seat':'Seating is closed')+'</h2></div></section>';
+  return;
+ }
  app.innerHTML='<div class="row">'+btn('back-seats','← Lobby','','secondary')+'</div><h1>'+esc(table.name)+'</h1><section class="grand-room seating-preview">'+(table.game==='roulette'?'<div class="table-photo roulette-photo"></div>':'<img class="host-scene" src="./images/grand-room.webp" alt="Grand Room blackjack dealer">')+'<div class="grand-felt"><h2>'+ (table.available?'Choose your seat':'Seating is closed')+'</h2>'+seatMap(table,true,'<div class="table-lettering"><strong>'+(table.game==='roulette'?'Roulette':'Blackjack')+'</strong></div>')+'</div><div class="grand-rail"></div></section>';
 }
 setInterval(()=>{
