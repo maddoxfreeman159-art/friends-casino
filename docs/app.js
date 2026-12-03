@@ -327,7 +327,7 @@ function emeraldTable(room,mine,choosing){
     '</div>':'')+'</div></li>';
  };
  const dealer=choosing?'':blackjackCards(room.dealer,'dealer',room.phase==='playing');
- return '<div class="emerald-table"><div class="emerald-art"><img src="./images/emerald-table.webp" alt="Dealer, card shoe, and curved green blackjack table">'+
+ return '<div class="emerald-table"><div class="emerald-art"><img src="./images/emerald-dealer.webp" alt="Dealer, card shoe, and curved green blackjack table">'+
   '<span class="deal-source" aria-hidden="true"></span><img class="dealer-reaching-hand" src="./images/dealer-hand.webp" alt="" aria-hidden="true"></div>'+
   (dealer?'<div class="grand-hand emerald-dealer-cards" aria-label="Dealer hand">'+dealer+'</div>':'')+
   '<div class="emerald-felt-type" aria-hidden="true"><b>BLACKJACK</b><span>Pays 3 to 2</span></div>'+
