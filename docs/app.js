@@ -92,7 +92,7 @@ async function saveToHomeScreen(){
 }
 
 function lobbyOverview(){
- const online=club.online||[], tables=state.tables.filter(t=>club[t.game]!==false&&t.status!=='finished');
+ const online=club.online||[], tables=state.tables.filter(t=>(t.visible??(club[t.game]!==false))&&t.status!=='finished');
  const balance=playMoney(state.chips);
  const cards=tables.map(t=>{
   const blackjack=t.game==='blackjack', friends=online.filter(p=>p.table===t.name).map(p=>esc(p.name));
@@ -180,7 +180,7 @@ function animateRoulette(room){
 function roulette(room){
  const spinning=!!room.spin_started_at&&rouletteElapsed(room)<rouletteSpinMs;
  const result=spinning?null:room.result;
- const canStart=!spinning&&room.status==='open'&&['waiting','settled'].includes(room.phase);
+ const canStart=!spinning&&room.status==='open'&&roomAllowsNextRound(room)&&['waiting','settled'].includes(room.phase);
  const status=spinning?'Ball in play':result?'Winning number':room.phase==='betting'?'Betting closes in':'Ready to spin';
  spinStartedFrame=spinning?room.spin_started_at:null;
  return '<section class="roulette-room"><div class="roulette-stage"><div class="roulette-status" aria-live="polite"><span>'+status+'</span> <span id="clock"></span>'+(result?'<strong class="result-pocket pocket-'+pocketColor(result==='00'?'00':Number(result))+'">'+esc(result)+'</strong>':'')+'</div>'+rouletteWheel(room)+(canStart?btn('start',result?'Open next spin':'Open betting'):'')+'</div><div class="roulette-felt">'+
@@ -271,10 +271,10 @@ function render(){
 
 
  const chatText=by('message')?.value,focus=document.activeElement?.id;
- if(!r){animateBlackjackDeal(null);app.innerHTML=lobbyOverview()+(state.chips>0?btn('cash-out','Cash out play chips','','secondary'):'')+(state.admin?admin()+chipActivityDashboard()+memberProfitLossDashboard()+management():'')+rules()+'<details><summary>Personal history</summary>'+state.history.map(h=>'<p>'+esc(h.name)+' · Round '+h.round_no+' · '+playMoney(h.net)+' play money</p>').join('')+'</details><details><summary>Tournament wins</summary>'+state.leaders.map(l=>'<p>'+esc(l.display_name)+' · '+l.wins+'</p>').join('')+'</details>'+(signedInHandle?'<p>Your player sign-in ID <code>'+esc(signedInHandle)+'</code> '+btn('copy-signin-id','Copy sign-in ID','','secondary')+'</p>':'')+btn('logout','Sign out','','secondary');return}
+ if(!r){animateBlackjackDeal(null);app.innerHTML=lobbyOverview()+(state.chips>0?btn('cash-out','Cash out play chips','','secondary'):'')+(state.admin?admin()+roomVisibilityDashboard()+chipActivityDashboard()+memberProfitLossDashboard()+management():'')+rules()+'<details><summary>Personal history</summary>'+state.history.map(h=>'<p>'+esc(h.name)+' · Round '+h.round_no+' · '+playMoney(h.net)+' play money</p>').join('')+'</details><details><summary>Tournament wins</summary>'+state.leaders.map(l=>'<p>'+esc(l.display_name)+' · '+l.wins+'</p>').join('')+'</details>'+(signedInHandle?'<p>Your player sign-in ID <code>'+esc(signedInHandle)+'</code> '+btn('copy-signin-id','Copy sign-in ID','','secondary')+'</p>':'')+btn('logout','Sign out','','secondary');return}
  const mine=r.seats.find(s=>s.id===state.id),turn=r.turn===state.id;
  if(turn&&localStorage.fcSound==='yes'&&window.fcSoundTurn!==r.deadline){window.fcSoundTurn=r.deadline;try{const a=new AudioContext(),o=a.createOscillator(),g=a.createGain();g.gain.value=.05;o.connect(g);g.connect(a.destination);o.start();o.stop(a.currentTime+.12);o.onended=()=>a.close()}catch{}}
- app.innerHTML='<div class="row">'+btn('leave','← Lobby','','secondary')+'<small>'+esc(r.game.toUpperCase())+' · ROUND '+r.round+(r.config.rounds?' OF '+r.config.rounds:'')+'</small></div><h1>'+esc(r.name)+'</h1><div class="game">' + (r.game==='blackjack'?grandRoom(r,mine,turn,insured):roulette(r)) + '<details id="chat" '+(chatOpen||innerWidth>700?'open':'')+'><summary>Table chat</summary><div class="chatlog">'+r.chat.filter(m=>Date.parse(m.sent)>Date.now()-3600000).map(m=>'<p data-exp="'+(Date.parse(m.sent)+3600000)+'"><strong>'+esc(m.display_name)+'</strong> <small>'+new Date(m.sent).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'})+'</small><br>'+esc(m.body)+' '+esc(extras.reactions?.[m.id]||'')+' '+['👍','♥','🎉'].map(x=>btn('react',x,m.id+'|'+x,'secondary')).join('')+'</p>').join('')+'</div><textarea id="message" maxlength="500" placeholder="Message your table"></textarea><div class="row">'+btn('dictate','🎙 Dictate','','secondary')+btn('send','Send')+'</div></details></div>'+rules()+(club.host?hostControls():'');
+ app.innerHTML='<div class="row">'+btn('leave','← Lobby','','secondary')+'<small>'+esc(r.game.toUpperCase())+' · ROUND '+r.round+(r.config.rounds?' OF '+r.config.rounds:'')+'</small></div><h1>'+esc(r.name)+'</h1>'+(r.visible===false?'<p>This room is hidden from the lobby.</p>':'')+'<div class="game">' + (r.game==='blackjack'?grandRoom(r,mine,turn,insured):roulette(r)) + '<details id="chat" '+(chatOpen||innerWidth>700?'open':'')+'><summary>Table chat</summary><div class="chatlog">'+r.chat.filter(m=>Date.parse(m.sent)>Date.now()-3600000).map(m=>'<p data-exp="'+(Date.parse(m.sent)+3600000)+'"><strong>'+esc(m.display_name)+'</strong> <small>'+new Date(m.sent).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'})+'</small><br>'+esc(m.body)+' '+esc(extras.reactions?.[m.id]||'')+' '+['👍','♥','🎉'].map(x=>btn('react',x,m.id+'|'+x,'secondary')).join('')+'</p>').join('')+'</div><textarea id="message" maxlength="500" placeholder="Message your table"></textarea><div class="row">'+btn('dictate','🎙 Dictate','','secondary')+btn('send','Send')+'</div></details></div>'+rules()+(club.host?hostControls():'');
  by('chat').ontoggle=()=>chatOpen=by('chat')?.open;by('message').value=chatText||'';if(focus)by(focus)?.focus();animateRoulette(r);animateBlackjackDeal(r);timer()
 }
 function blackjackCards(cards, owner, hidden=false){
@@ -441,11 +441,15 @@ function animateEmeraldGesture(room,table,previous,now,cardsDoneAt){
  }
 }
 
+function roomAllowsNextRound(room){
+ return room.visible!==false||(room.config.rounds>0&&room.round>0);
+}
+
 function grandRoom(r,mine,turn,insured){
  const bet=mine?.wager||0;
  let controls='';
  if(r.status==='open'){
-  const readyForNext=['waiting','settled'].includes(r.phase);
+  const readyForNext=roomAllowsNextRound(r)&&['waiting','settled'].includes(r.phase);
   const hostStarts=r.config.rounds>0&&readyForNext;
   if(hostStarts&&club.host)controls=btn('start','Open tournament hand');
   if(mine&&((r.phase==='betting'&&!bet)||(readyForNext&&!hostStarts))){
@@ -552,7 +556,16 @@ function seatMap(table, choosing, center){
 async function refreshSeating(){
  const rid=seatingRoomId;
  if(!rid)return;
- const table=await rpc('fc_seating',{rid});
+ let table;
+ try{table=await rpc('fc_seating',{rid});}
+ catch(error){
+  if(rid!==seatingRoomId||error.message!=='Table unavailable')throw error;
+  seatingRoomId=null;seatingSnapshot=null;
+  const hidden=state.tables.find(item=>item.id===rid);
+  if(hidden)hidden.visible=false;
+  render();tell('This room is unavailable.');
+  return;
+ }
  if(rid!==seatingRoomId)return;
  const snapshot=JSON.stringify(table);
  if(snapshot===seatingSnapshot)return;
@@ -613,6 +626,18 @@ app.addEventListener('click',async e=>{
  else if(cmd==='invite'){const token=await rpc('fc_issue_invitation',{expires_at:new Date(Date.now()+Number(val('days'))*86400000).toISOString(),starting_chips:Number(val('initial'))});const link=location.origin+location.pathname+'#invite='+token;by('inviteOut').innerHTML='<label>Personal invitation<input readonly id="sharelink"></label>'+btn('copy','Copy link');by('sharelink').value=link;return}
  else if(cmd==='copy-signin-id'){if(signedInHandle){await navigator.clipboard.writeText(signedInHandle);tell('Player sign-in ID copied')}return}
  else if(cmd==='copy'){await navigator.clipboard.writeText(by('sharelink').value);tell('Invitation copied');return}
+ else if(cmd==='room-visibility'){
+  const table=state.tables.find(item=>item.id===v);
+  if(!table)return;
+  const visible=table.lobby_visible===false;
+  await rpc('fc_set_room_visibility',{rid:table.id,visible});
+  table.lobby_visible=visible;
+  table.visible=visible&&table.game_visible!==false;
+  render();
+  by('room-visibility').open=true;
+  tell(table.visible?'Room shown in the lobby.':'Room hidden from members.');
+  return;
+ }
  else if(cmd==='create'){let options={};for(const k of ['min','max','capacity','seconds','rounds','decks'])options[k]=Number(val(k));options.start=Number(val('starting'));for(const k of ['american','soft17','surrender','insurance','splitting','doubling'])options[k]=by(k).checked;await rpc('fc_room_create',{title:val('title'),game:val('game'),options})}
  else if(cmd==='players'){const rows=await rpc('fc_admin_players');by('players').innerHTML='<select id="target">'+rows.map(p=>'<option value="'+p.id+'" data-last-seen="'+esc(p.last_seen||'')+'">'+esc(p.name)+(p.name_released?' (name released)':p.active?'':' (inactive)')+' · '+playMoney(p.chips)+' play</option>').join('')+'</select>'+input('qty','Play amount ($)','number',100)+'<div class="row">'+['add','remove','reset'].map(c=>btn('adjust',c,c)).join('')+'</div><div class="row">'+['approve','suspend','mute','unmute','host','unhost','reset_all'].map(c=>btn('control',c.replace('_',' '),c,'secondary')).join('')+btn('release-player-name','Release player name','','secondary')+'</div>';return}
  else if(cmd==='release-player-name'){
@@ -729,6 +754,19 @@ async function loadBlackjackFeeTotals(){
   btn('reset-blackjack-fee-report','Reset fee reporting period','','secondary');
 }
 
+function roomVisibilityDashboard(){
+ const rooms=state.tables.filter(table=>table.status!=='finished');
+ const list=rooms.map(table=>{
+  const shown=table.lobby_visible!==false;
+  const visibility=!shown?'Hidden':table.game_visible===false?'Hidden by game setting':'Visible';
+  return '<div class="row"><strong>'+esc(table.name)+'</strong> <small>'+visibility+'</small> '+
+   btn('room-visibility',shown?'Hide room':'Show room',table.id,'secondary')+'</div>';
+ }).join('');
+ return '<details id="room-visibility"><summary>Room visibility</summary>'+
+  '<p>Hide individual rooms from the lobby. Members already playing can finish their hand, spin, or tournament.</p>'+
+  (list||'<p>No rooms to manage.</p>')+'</details>';
+}
+
 function feeSetting(game,label,defaultPercent){
  const percent=club[game+'_fee']?(club[game+'_fee_percent']??defaultPercent):0;
  return '<label>'+label+' play-chip fee<select id="'+game+'-fee-percent">'+
@@ -736,7 +774,7 @@ function feeSetting(game,label,defaultPercent){
    (rate===0?'Off':rate+'%')+'</option>').join('')+'</select></label>';
 }
 
-function management(){return '<details><summary>Club settings and usage</summary>'+input('brand','Club name','text',club.name)+input('logo','Logo URL','url',club.logo)+'<label><input id="enablebj" type="checkbox" '+(club.blackjack?'checked':'')+'> Blackjack enabled</label><label><input id="enabler" type="checkbox" '+(club.roulette?'checked':'')+'> Roulette enabled</label><label><input id="session-win-cap" type="checkbox" '+(club.session_win_cap?'checked':'')+'> Limit net winnings to $30 in play winnings per table visit</label>'+feeSetting('blackjack','Blackjack',3)+feeSetting('roulette','Roulette',5)+btn('control','Save settings','settings')+
+function management(){return '<details><summary>Club settings and usage</summary>'+input('brand','Club name','text',club.name)+input('logo','Logo URL','url',club.logo)+'<label><input id="enablebj" type="checkbox" '+(club.blackjack?'checked':'')+'> Show blackjack rooms in member lobbies</label><label><input id="enabler" type="checkbox" '+(club.roulette?'checked':'')+'> Show roulette rooms in member lobbies</label><label><input id="session-win-cap" type="checkbox" '+(club.session_win_cap?'checked':'')+'> Limit net winnings to $30 in play winnings per table visit</label>'+feeSetting('blackjack','Blackjack',3)+feeSetting('roulette','Roulette',5)+btn('control','Save settings','settings')+
  '<h3>Blackjack fees collected</h3><p>Play chips only. A reset starts a new reporting period for the club and every player.</p>'+
  btn('blackjack-fee-totals','Load fee totals','','secondary')+'<div id="blackjack-fee-totals" aria-live="polite"></div>'+
  btn('control','Usage, invitations and audit','inspect','secondary')+'<div id="inspected"></div><p><a href="https://supabase.com/dashboard/org/fwpfpbwkdwnlsdhubdbk/usage" target="_blank" rel="noopener">Supabase organization usage</a></p></details>'}
