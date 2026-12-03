@@ -428,7 +428,7 @@ app.addEventListener('click',async e=>{
  else if(cmd==='invite'){const token=await rpc('fc_issue_invitation',{expires_at:new Date(Date.now()+Number(val('days'))*86400000).toISOString(),starting_chips:Number(val('initial'))});const link=location.origin+location.pathname+'#invite='+token;by('inviteOut').innerHTML='<label>Personal invitation<input readonly id="sharelink"></label>'+btn('copy','Copy link');by('sharelink').value=link;return}
  else if(cmd==='copy'){await navigator.clipboard.writeText(by('sharelink').value);tell('Invitation copied');return}
  else if(cmd==='create'){let options={};for(const k of ['min','max','capacity','seconds','rounds','decks'])options[k]=Number(val(k));options.start=Number(val('starting'));for(const k of ['american','soft17','surrender','insurance','splitting','doubling'])options[k]=by(k).checked;await rpc('fc_room_create',{title:val('title'),game:val('game'),options})}
- else if(cmd==='players'){const rows=await rpc('fc_admin_players');by('players').innerHTML='<select id="target">'+rows.map(p=>'<option value="'+p.id+'">'+esc(p.name)+' · '+playMoney(p.chips)+' play</option>').join('')+'</select>'+input('qty','Play amount ($)','number',100)+input('reason','Adjustment reason')+'<div class="row">'+['add','remove','reset'].map(c=>btn('adjust',c,c)).join('')+'</div><div class="row">'+['approve','suspend','mute','unmute','host','unhost','reset_all'].map(c=>btn('control',c.replace('_',' '),c,'secondary')).join('')+'</div>';return}
+ else if(cmd==='players'){const rows=await rpc('fc_admin_players');by('players').innerHTML='<select id="target">'+rows.map(p=>'<option value="'+p.id+'">'+esc(p.name)+' · '+playMoney(p.chips)+' play</option>').join('')+'</select>'+input('qty','Play amount ($)','number',100)+'<div class="row">'+['add','remove','reset'].map(c=>btn('adjust',c,c)).join('')+'</div><div class="row">'+['approve','suspend','mute','unmute','host','unhost','reset_all'].map(c=>btn('control',c.replace('_',' '),c,'secondary')).join('')+'</div>';return}
  else if(cmd==='cash-out'){
   if(!confirm('Clear your current play-chip balance? Maddox can see the record in his dashboard. Play chips have no cash value.'))return;
   const cleared=await rpc('fc_cash_out_chips',{request_id:crypto.randomUUID()});
@@ -436,7 +436,12 @@ app.addEventListener('click',async e=>{
  }
  else if(cmd==='chip-activity'){await loadChipActivity(Number(v));return}
  else if(cmd==='member-profit-loss'){await loadMemberProfitLoss();return}
- else if(cmd==='adjust'){await rpc('fc_chip_adjust',{request_id:crypto.randomUUID(),player_id:val('target'),mode:v,amount:Number(val('qty')),reason:val('reason')});tell('Chip adjustment recorded')}
+ else if(cmd==='adjust'){
+  const reason=v==='reset'?prompt('Reason for resetting this balance'):null;
+  if(v==='reset'&&!reason?.trim())return;
+  await rpc('fc_chip_adjust',{request_id:crypto.randomUUID(),player_id:val('target'),mode:v,amount:Number(val('qty')),reason});
+  tell('Chip adjustment recorded');
+ }
  else if(cmd==='blackjack-chip'||cmd==='blackjack-clear'){
   blackjackBetCents=cmd==='blackjack-clear'?0:blackjackBetCents+Number(v);
   render();return;
@@ -450,7 +455,7 @@ app.addEventListener('click',async e=>{
  else if(cmd==='bet'){if(state.room.game==='blackjack')await action('bet',{amount:blackjackBetCents/100,insurance:!!by('insure')?.checked});else{await action('bet',{bets:selectedWagers()});localStorage.setItem('fcPreviousCents'+roomId,JSON.stringify(draft));draft=[]}}
  else if(cmd==='send'){await action('chat',{body:val('message')});by('message').value=''}
  else if(cmd==='react'){let [mid,emoji]=v.split('|');await rpc('fc_react',{rid:roomId,mid:Number(mid),emoji})}
- else if(cmd==='control'){const target=roomId||val('target')||null;const args={body:val('announcement'),amount:Number(val('qty')),reason:val('reason'),name:val('brand'),logo:val('logo'),blackjack:by('enablebj')?.checked,roulette:by('enabler')?.checked,session_win_cap:by('session-win-cap')?.checked,blackjack_fee:by('blackjack-fee')?.checked,id:val('revokeid')};if(v==='reset_all'&&!confirm('Reset every persistent player balance to '+args.amount+' chips?'))return;let out=await rpc('fc_manage',{cmd:v,target,args});if(v==='inspect'){by('inspected').innerHTML='<p>Database: '+(out.size/1048576).toFixed(1)+' MiB of 500 MB. '+(out.size>400000000?'Approaching limit.':'')+'</p><label>Outstanding invitations<select id="revokeid">'+(out.invites||[]).map(i=>'<option value="'+i.id+'">'+esc(i.expires)+' · '+i.chips+' chips</option>').join('')+'</select></label>'+btn('control','Revoke selected','revoke')+'<h3>Recent adjustments</h3>'+out.audit.map(a=>'<p>'+esc(a.display_name)+' · '+esc(a.mode)+' '+a.amount+' · '+esc(a.reason)+'</p>').join('');return}lastClub=0;tell('Saved')}
+ else if(cmd==='control'){const target=roomId||val('target')||null;const args={body:val('announcement'),amount:Number(val('qty')),name:val('brand'),logo:val('logo'),blackjack:by('enablebj')?.checked,roulette:by('enabler')?.checked,session_win_cap:by('session-win-cap')?.checked,blackjack_fee:by('blackjack-fee')?.checked,id:val('revokeid')};if(v==='reset_all'){if(!confirm('Reset every persistent player balance to '+playMoney(args.amount)+' in play chips?'))return;args.reason=prompt('Reason for resetting every balance');if(!args.reason?.trim())return;}let out=await rpc('fc_manage',{cmd:v,target,args});if(v==='inspect'){by('inspected').innerHTML='<p>Database: '+(out.size/1048576).toFixed(1)+' MiB of 500 MB. '+(out.size>400000000?'Approaching limit.':'')+'</p><label>Outstanding invitations<select id="revokeid">'+(out.invites||[]).map(i=>'<option value="'+i.id+'">'+esc(i.expires)+' · '+i.chips+' chips</option>').join('')+'</select></label>'+btn('control','Revoke selected','revoke')+'<h3>Recent adjustments</h3>'+out.audit.map(a=>'<p>'+esc(a.display_name)+' · '+esc(a.mode)+' '+a.amount+' · '+esc(a.reason)+'</p>').join('');return}lastClub=0;tell('Saved')}
  else if(cmd==='dictate'){const Speech=window.SpeechRecognition||window.webkitSpeechRecognition;if(!Speech){by('message').focus();tell('Tap the microphone on your keyboard to dictate.');return}const recognition=new Speech();recognition.continuous=false;recognition.onresult=e=>{if(by('message'))by('message').value=(by('message').value+' '+e.results[0][0].transcript).trim().slice(0,500)};recognition.onerror=()=>tell('Use the microphone on your keyboard to dictate.');recognition.start();return}
  else {if(cmd==='start'&&state.room?.game==='roulette')draft=[];await action(cmd);}
  await refresh();
@@ -460,7 +465,7 @@ if(client){client.auth.onAuthStateChange(event=>{if(event==='SIGNED_OUT'){roomId
 if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{});
 
 function chipActivityDashboard(){
- return '<details><summary>Cash-outs and payouts · Last 7 days</summary><p>Review play-chip cash-outs and settled blackjack and roulette rounds.</p>'+btn('chip-activity','Load latest activity',0,'secondary')+'<div id="chip-activity" aria-live="polite"></div></details>';
+ return '<details><summary>Chip activity · Last 7 days</summary><p>Review cash-outs, game payouts, and administrator adjustments.</p>'+btn('chip-activity','Load latest activity',0,'secondary')+'<div id="chip-activity" aria-live="polite"></div></details>';
 }
 
 async function loadChipActivity(page){
@@ -470,7 +475,12 @@ async function loadChipActivity(page){
  container.innerHTML=(events.length?'<div class="chip-activity-list">'+events.slice(0,50).map(event=>{
   const time=esc(new Date(event.at).toLocaleString());
   const player=esc(event.player);
-  const details=event.kind==='cash_out'?'Cash-out · '+playMoney(event.chips)+' in play chips cleared':
+  let details;
+  if(event.kind==='adjustment'){
+   const label={add:'Added',remove:'Removed',reset:'Reset'}[event.mode];
+   details=label+' by '+esc(event.actor)+' · '+playMoney(event.before_balance)+' → '+playMoney(event.after_balance)+
+    (event.reason?' · '+esc(event.reason):'');
+  }else details=event.kind==='cash_out'?'Cash-out · '+playMoney(event.chips)+' in play chips cleared':
    esc(event.game==='blackjack'?'Blackjack':'Roulette')+' · '+esc(event.table_name)+
    (event.chips===null?'': ' · Bet '+playMoney(event.wager)+' · Payout '+playMoney(event.chips))+
    (event.fee>0?' · Fee '+playMoney(event.fee):'')+' · Net '+(event.net>0?'+':'')+playMoney(event.net)+' play';
