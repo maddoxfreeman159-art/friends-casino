@@ -570,6 +570,7 @@ app.addEventListener('click',async e=>{
  }
  else if(cmd==='chip-activity'){await loadChipActivity(Number(v));return}
  else if(cmd==='member-profit-loss'){await loadMemberProfitLoss();return}
+ else if(cmd==='blackjack-fee-totals'){await loadBlackjackFeeTotals();return}
  else if(cmd==='adjust'){
   const reason=v==='reset'?prompt('Reason for resetting this balance'):null;
   if(v==='reset'&&!reason?.trim())return;
@@ -642,7 +643,18 @@ async function loadMemberProfitLoss(){
   '<p>No members to display.</p>';
 }
 
-function management(){return '<details><summary>Club settings and usage</summary>'+input('brand','Club name','text',club.name)+input('logo','Logo URL','url',club.logo)+'<label><input id="enablebj" type="checkbox" '+(club.blackjack?'checked':'')+'> Blackjack enabled</label><label><input id="enabler" type="checkbox" '+(club.roulette?'checked':'')+'> Roulette enabled</label><label><input id="session-win-cap" type="checkbox" '+(club.session_win_cap?'checked':'')+'> Limit net winnings to $30 in play winnings per table visit</label><label><input id="blackjack-fee" type="checkbox" '+(club.blackjack_fee?'checked':'')+'> Charge a 3% blackjack fee on the final wager</label>'+btn('control','Save settings','settings')+' '+btn('control','Usage, invitations and audit','inspect','secondary')+'<div id="inspected"></div><p><a href="https://supabase.com/dashboard/org/fwpfpbwkdwnlsdhubdbk/usage" target="_blank" rel="noopener">Supabase organization usage</a></p></details>'}
+async function loadBlackjackFeeTotals(){
+ const totals=await rpc('fc_blackjack_fee_totals');
+ const container=by('blackjack-fee-totals');
+ if(!container)return;
+ container.innerHTML='<dl><dt>Last 7 days</dt><dd>'+playMoney(totals.last_seven_days)+
+  '</dd><dt>Total recorded</dt><dd>'+playMoney(totals.total)+'</dd></dl>';
+}
+
+function management(){return '<details><summary>Club settings and usage</summary>'+input('brand','Club name','text',club.name)+input('logo','Logo URL','url',club.logo)+'<label><input id="enablebj" type="checkbox" '+(club.blackjack?'checked':'')+'> Blackjack enabled</label><label><input id="enabler" type="checkbox" '+(club.roulette?'checked':'')+'> Roulette enabled</label><label><input id="session-win-cap" type="checkbox" '+(club.session_win_cap?'checked':'')+'> Limit net winnings to $30 in play winnings per table visit</label><label><input id="blackjack-fee" type="checkbox" '+(club.blackjack_fee?'checked':'')+'> Charge a 3% blackjack fee on the final wager</label>'+btn('control','Save settings','settings')+
+ '<h3>3% blackjack fees collected</h3><p>Play chips only. The total includes fees from retained round history and new fees as they are collected.</p>'+
+ btn('blackjack-fee-totals','Load fee totals','','secondary')+'<div id="blackjack-fee-totals" aria-live="polite"></div>'+
+ btn('control','Usage, invitations and audit','inspect','secondary')+'<div id="inspected"></div><p><a href="https://supabase.com/dashboard/org/fwpfpbwkdwnlsdhubdbk/usage" target="_blank" rel="noopener">Supabase organization usage</a></p></details>'}
 function hostControls(){return '<details><summary>Host controls</summary><div class="row">'+['pause','resume','close'].map(v=>btn('control',v,v,'secondary')).join('')+'</div>'+input('announcement','Host announcement')+btn('control','Announce','announce')+'</details>'}
 function tournament(r){if(!r.config.rounds)return '';let rows=extras.ranks?.length?extras.ranks:r.seats.map(s=>({name:s.name,units:(s.chips+s.wager*(r.phase==='betting'||r.phase==='playing'?1:0))*2})).sort((a,b)=>b.units-a.units);return '<h2>'+ (extras.ranks?.length?'Winners · '+esc(rows.filter(x=>x.place===1).map(x=>x.name).join(', ')):'Tournament standings')+'</h2><p>'+playMoney(r.config.start)+' starting play balance · tied final balances share rank.</p>'+rows.map(x=>'<div>'+esc(x.name)+' · '+playMoney(x.units/2)+' play · change '+playMoney(x.units/2-r.config.start)+'</div>').join('')}
 function rules(){return '<details><summary>House rules and sound</summary><p>Blackjack pays 3:2. Wins pay even money. Pushes return your wager. Double on your first two cards, or split a pair once. Split aces receive one card each. A timeout stands. At roulette, straight bets pay 35:1 and even-money bets lose on zero and double zero. Lock your chips before the timer ends.</p><label><input type="checkbox" id="sound" '+(localStorage.fcSound==='yes'?'checked':'')+' > Turn sound</label></details>'}
