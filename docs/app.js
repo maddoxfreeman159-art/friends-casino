@@ -181,7 +181,9 @@ function rouletteBets(room){
  const totalLine='<div class="roulette-lock"><div><strong>Total bet · '+playMoney(total)+' play money</strong><small>'+
   (locked?'Wager locked':betting?'<span data-roulette-clock></span> · '+playMoney(room.config.min)+'–'+playMoney(room.config.max)+' per spin':'')+
   '</small></div>'+(betting?'<button type="button" data-cmd="bet" '+(total<room.config.min||total>room.config.max||total>(mine?.chips??0)?'disabled':'')+'>Lock wager</button>':'')+'</div>';
- return totalLine+
+ const feeNote=room.phase==='betting'&&room.roulette_fee_enabled?
+  '<p class="session-win-limit">5% play-chip fee on this spin’s total wager. Fractions of a cent carry forward.</p>':'';
+ return totalLine+feeNote+
   (betting?chipTray('denom',denom):'')+
   '<div class="board">'+numbers.map(n=>cell(n,'straight-'+n,'pocket-'+pocketColor(n))).join('')+'</div>'+
   '<div class="roulette-outside">'+Object.entries(outsideWagers).map(([key,label])=>cell(label,key,key==='red'||key==='black'?'pocket-'+key:'')).join('')+'</div>'+
@@ -210,7 +212,9 @@ function rouletteOutcome(room){
  const summary=net===0?'$0.00 net':playMoney(Math.abs(net))+' ' +(net>0?'won':'lost');
  const key='fcRouletteResult:'+state.id+':'+room.id;
  const stamp=room.spin_started_at||String(room.round);
- const detail='<strong>'+summary+'</strong><span>Total bet '+playMoney(wager)+' · Payout '+playMoney(wager+net)+' play money</span>';
+ const fee=room.my_roulette_fee||0;
+ const detail='<strong>'+summary+'</strong><span>Total bet '+playMoney(wager)+' · Payout '+playMoney(wager+net)+' play money</span>'+
+  (fee>0?'<span>Roulette fee · '+playMoney(fee)+' play money</span>':'');
  const popup=localStorage.getItem(key)===stamp?'':'<aside class="roulette-outcome-toast" role="status"><h2>'+title+'</h2>'+detail+btn('dismiss-roulette','Dismiss','','secondary')+'</aside>';
  return '<div class="roulette-outcome"><h2>'+title+'</h2>'+detail+'</div>'+popup;
 }
@@ -598,7 +602,7 @@ app.addEventListener('click',async e=>{
  else if(cmd==='bet'){if(state.room.game==='blackjack')await action('bet',{amount:blackjackBetCents/100,insurance:!!by('insure')?.checked});else{await action('bet',{bets:selectedWagers()});localStorage.setItem('fcPreviousCents'+roomId,JSON.stringify(draft));draft=[]}}
  else if(cmd==='send'){await action('chat',{body:val('message')});by('message').value=''}
  else if(cmd==='react'){let [mid,emoji]=v.split('|');await rpc('fc_react',{rid:roomId,mid:Number(mid),emoji})}
- else if(cmd==='control'){const target=roomId||val('target')||null;const args={body:val('announcement'),amount:Number(val('qty')),name:val('brand'),logo:val('logo'),blackjack:by('enablebj')?.checked,roulette:by('enabler')?.checked,session_win_cap:by('session-win-cap')?.checked,blackjack_fee:by('blackjack-fee')?.checked,id:val('revokeid')};if(v==='reset_all'){if(!confirm('Reset every persistent player balance to '+playMoney(args.amount)+' in play chips?'))return;args.reason=prompt('Reason for resetting every balance');if(!args.reason?.trim())return;}let out=await rpc('fc_manage',{cmd:v,target,args});if(v==='inspect'){by('inspected').innerHTML='<p>Database: '+(out.size/1048576).toFixed(1)+' MiB of 500 MB. '+(out.size>400000000?'Approaching limit.':'')+'</p><label>Outstanding invitations<select id="revokeid">'+(out.invites||[]).map(i=>'<option value="'+i.id+'">'+esc(i.expires)+' · '+i.chips+' chips</option>').join('')+'</select></label>'+btn('control','Revoke selected','revoke')+'<h3>Recent adjustments</h3>'+out.audit.map(a=>'<p>'+esc(a.display_name)+' · '+esc(a.mode)+' '+a.amount+' · '+esc(a.reason)+'</p>').join('');return}lastClub=0;tell('Saved')}
+ else if(cmd==='control'){const target=roomId||val('target')||null;const args={body:val('announcement'),amount:Number(val('qty')),name:val('brand'),logo:val('logo'),blackjack:by('enablebj')?.checked,roulette:by('enabler')?.checked,session_win_cap:by('session-win-cap')?.checked,blackjack_fee:by('blackjack-fee')?.checked,roulette_fee:by('roulette-fee')?.checked,id:val('revokeid')};if(v==='reset_all'){if(!confirm('Reset every persistent player balance to '+playMoney(args.amount)+' in play chips?'))return;args.reason=prompt('Reason for resetting every balance');if(!args.reason?.trim())return;}let out=await rpc('fc_manage',{cmd:v,target,args});if(v==='inspect'){by('inspected').innerHTML='<p>Database: '+(out.size/1048576).toFixed(1)+' MiB of 500 MB. '+(out.size>400000000?'Approaching limit.':'')+'</p><label>Outstanding invitations<select id="revokeid">'+(out.invites||[]).map(i=>'<option value="'+i.id+'">'+esc(i.expires)+' · '+i.chips+' chips</option>').join('')+'</select></label>'+btn('control','Revoke selected','revoke')+'<h3>Recent adjustments</h3>'+out.audit.map(a=>'<p>'+esc(a.display_name)+' · '+esc(a.mode)+' '+a.amount+' · '+esc(a.reason)+'</p>').join('');return}lastClub=0;tell('Saved')}
  else if(cmd==='dictate'){const Speech=window.SpeechRecognition||window.webkitSpeechRecognition;if(!Speech){by('message').focus();tell('Tap the microphone on your keyboard to dictate.');return}const recognition=new Speech();recognition.continuous=false;recognition.onresult=e=>{if(by('message'))by('message').value=(by('message').value+' '+e.results[0][0].transcript).trim().slice(0,500)};recognition.onerror=()=>tell('Use the microphone on your keyboard to dictate.');recognition.start();return}
  else {if(cmd==='start'&&state.room?.game==='roulette')draft=[];await action(cmd);}
  await refresh();
@@ -669,7 +673,7 @@ async function loadBlackjackFeeTotals(){
   btn('reset-blackjack-fee-report','Reset fee reporting period','','secondary');
 }
 
-function management(){return '<details><summary>Club settings and usage</summary>'+input('brand','Club name','text',club.name)+input('logo','Logo URL','url',club.logo)+'<label><input id="enablebj" type="checkbox" '+(club.blackjack?'checked':'')+'> Blackjack enabled</label><label><input id="enabler" type="checkbox" '+(club.roulette?'checked':'')+'> Roulette enabled</label><label><input id="session-win-cap" type="checkbox" '+(club.session_win_cap?'checked':'')+'> Limit net winnings to $30 in play winnings per table visit</label><label><input id="blackjack-fee" type="checkbox" '+(club.blackjack_fee?'checked':'')+'> Charge a 3% blackjack fee on the final wager</label>'+btn('control','Save settings','settings')+
+function management(){return '<details><summary>Club settings and usage</summary>'+input('brand','Club name','text',club.name)+input('logo','Logo URL','url',club.logo)+'<label><input id="enablebj" type="checkbox" '+(club.blackjack?'checked':'')+'> Blackjack enabled</label><label><input id="enabler" type="checkbox" '+(club.roulette?'checked':'')+'> Roulette enabled</label><label><input id="session-win-cap" type="checkbox" '+(club.session_win_cap?'checked':'')+'> Limit net winnings to $30 in play winnings per table visit</label><label><input id="blackjack-fee" type="checkbox" '+(club.blackjack_fee?'checked':'')+'> Charge a 3% blackjack fee on the final wager</label><label><input id="roulette-fee" type="checkbox" '+(club.roulette_fee?'checked':'')+'> Charge a 5% roulette fee on the total wager</label>'+btn('control','Save settings','settings')+
  '<h3>3% blackjack fees collected</h3><p>Play chips only. A reset starts a new reporting period for the club and every player.</p>'+
  btn('blackjack-fee-totals','Load fee totals','','secondary')+'<div id="blackjack-fee-totals" aria-live="polite"></div>'+
  btn('control','Usage, invitations and audit','inspect','secondary')+'<div id="inspected"></div><p><a href="https://supabase.com/dashboard/org/fwpfpbwkdwnlsdhubdbk/usage" target="_blank" rel="noopener">Supabase organization usage</a></p></details>'}
