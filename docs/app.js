@@ -54,6 +54,43 @@ function login(){
  const guidance=invited?'<p>Create your casino password (6–12 characters), then accept the invitation.</p>':'<p>Enter your player name and casino password. If you share a name with another member, use your player sign-in ID. New players need a personal invitation.</p>';
  app.innerHTML=entryScreen(invited?'Take your seat':'Member sign-in',guidance+identity+input('password','Password','password').replace('<input ','<input autocomplete="'+(invited?'new-password':'current-password')+'" ')+(invited?agreement:'')+btn(invited?'enroll':'signin',invited?'Accept invitation':'Enter clubhouse'));
 }
+const standaloneApp=window.matchMedia('(display-mode: standalone)');
+let installPrompt;
+let installShortcutSeen=localStorage.getItem('fcHomeScreenShortcutSeen')==='yes';
+
+function hideInstallShortcut(){
+ installShortcutSeen=true;
+ localStorage.setItem('fcHomeScreenShortcutSeen','yes');
+ by('home-screen-shortcut')?.remove();
+}
+
+window.addEventListener('beforeinstallprompt',event=>{
+ if(installShortcutSeen||standaloneApp.matches||navigator.standalone)return;
+ event.preventDefault();
+ installPrompt=event;
+});
+window.addEventListener('appinstalled',()=>{
+ installPrompt=null;
+ hideInstallShortcut();
+});
+
+async function saveToHomeScreen(){
+ const prompt=installPrompt;
+ installPrompt=null;
+ hideInstallShortcut();
+ if(prompt){
+  try{await prompt.prompt();return}catch{/* Fall back to the browser menu. */}
+ }
+ const appleMobile=/iPhone|iPad|iPod/i.test(navigator.userAgent)||
+  (navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+ const android=/Android/i.test(navigator.userAgent);
+ by('home-screen-instructions').textContent=appleMobile?
+  'In Safari, open Share (sometimes under the page menu), then tap Add to Home Screen. Turn on Open as Web App if you see it, then tap Add.':
+  android?'Open your browser menu (⋮), choose Add to Home screen or Install app, then confirm.':
+  'Look for the Install app icon in the address bar or the install option in your browser menu.';
+ by('home-screen-dialog').showModal();
+}
+
 function lobbyOverview(){
  const online=club.online||[], tables=state.tables.filter(t=>club[t.game]!==false&&t.status!=='finished');
  const balance=playMoney(state.chips);
@@ -61,7 +98,10 @@ function lobbyOverview(){
   const blackjack=t.game==='blackjack', friends=online.filter(p=>p.table===t.name).map(p=>esc(p.name));
   return '<article class="salon-table"><div class="table-photo '+(blackjack?'blackjack-photo':'roulette-photo')+'"></div><div class="table-info"><small>'+esc(t.game.toUpperCase())+' · '+(t.config.rounds?'TOURNAMENT':'CASUAL')+'</small><h3>'+esc(t.name)+'</h3><p>'+t.seated+' of '+t.config.capacity+' seats · '+playMoney(t.config.min)+'–'+playMoney(t.config.max)+' play</p>'+(friends.length?'<p class="seated-friends">'+friends.join(', ')+'</p>':'')+btn('choose-seat','Choose a seat',t.id)+'</div></article>';
  }).join('');
- return '<div class="lobby-welcome"><div><p>'+esc(state.name)+'</p><h1>The Clubhouse</h1></div><div class="lobby-balance"><small>PLAY BALANCE</small><strong>'+balance+'</strong></div></div><div class="floor-title"><h2>Game tables</h2><span>'+online.length+' online</span></div><div class="salon-tables">'+(cards||'<p>No tables are open.</p>')+'</div>';
+ return '<div class="lobby-welcome"><div><p>'+esc(state.name)+'</p><h1>The Clubhouse</h1></div><div class="lobby-balance"><small>PLAY BALANCE</small><strong>'+balance+'</strong></div></div>'+
+  (installShortcutSeen||standaloneApp.matches||navigator.standalone?'':'<div id="home-screen-shortcut">'+
+   btn('save-home-screen','<span aria-hidden="true">＋</span> Save to Home Screen','','secondary')+'</div>')+
+  '<div class="floor-title"><h2>Game tables</h2><span>'+online.length+' online</span></div><div class="salon-tables">'+(cards||'<p>No tables are open.</p>')+'</div>';
 }
 async function refresh(){
  if(refreshing){again=true;return}refreshing=true;
@@ -524,6 +564,7 @@ setInterval(timer,500);window.addEventListener('online',refresh);window.addEvent
 app.addEventListener('click',async e=>{
  const b=e.target.closest('button[data-cmd]');if(!b||busy)return;const cmd=b.dataset.cmd,v=b.dataset.value;busy=true;b.disabled=true;
  try{
+ if(cmd==='save-home-screen'){await saveToHomeScreen();return}
  if(cmd==='signin'){
   await signIn(val('login'),by('password').value);
  }else if(cmd==='enroll'){
