@@ -3,6 +3,7 @@ const app=document.querySelector('#app'), notice=document.querySelector('#notice
 const invite=new URLSearchParams(location.hash.slice(1)).get('invite');
 if(invite)sessionStorage.setItem('fcInvite',invite);
 const client=window.supabase?.createClient(url,key,{auth:{persistSession:true,autoRefreshToken:true}});
+let idleCheck=null;
 let club={},extras={},lastClub=0,seatingRoomId=null,seatingSnapshot=null;let state,roomId=null,channel,mode='login',draft=[],denom=100,busy=false,refreshing=false,again=false,sentTick='',msgTimer,subscriptionId,chatOpen=false;
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const by=id=>document.getElementById(id), val=id=>by(id)?.value?.trim(),input=(id,label,type='text',value='')=>'<label>'+label+'<input id="'+id+'" type="'+type+'" value="'+esc(value)+'"></label>';
@@ -45,7 +46,16 @@ async function refresh(){
  if(refreshing){again=true;return}refreshing=true;
  try{
  const {data:{session}}=await client.auth.getSession();if(!session){login();return}
- state=await rpc('fc_view',{rid:roomId});
+ const previousRoom=roomId;
+ try{state=await rpc('fc_view',{rid:roomId})}
+ catch(error){
+  if(!roomId||error.message!=='Join table first')throw error;
+  state=await rpc('fc_view',{rid:null});
+ }
+ if(previousRoom&&state.member&&state.seat!==previousRoom){
+  roomId=null;draft=[];seatingRoomId=null;state.room=null;
+  tell('Your seat was released. Choose an open seat to rejoin.');
+ }
  if(!state.member){app.innerHTML=entryScreen('Claim your seat',input('name','Player name')+agreement+btn('claim','Accept and enter')+btn('logout','Sign out','','secondary'));return}
  if(!roomId&&state.seat){roomId=state.seat;again=true;return}
  if(Date.now()-lastClub>55000){await rpc('fc_heartbeat');club=await rpc('fc_club');lastClub=Date.now()}
@@ -474,7 +484,12 @@ setInterval(()=>{
  if(seatingRoomId&&!document.hidden&&!busy)refreshSeating().catch(()=>{});
 },4000);
 
-function timer(){const r=state?.room;if(r?.game==='roulette'&&spinStartedFrame===r.spin_started_at&&r.spin_started_at&&rouletteElapsed(r)>=rouletteSpinMs&&by('roulette-rotor')){render();return}document.querySelectorAll('[data-exp]').forEach(e=>{if(+e.dataset.exp<=Date.now())e.remove()});if(r?.status!=='open'||!r?.deadline||!by('clock'))return;const sec=Math.ceil((Date.parse(r.deadline)-Date.now()-roomClockOffset)/1000);const display=Math.max(sec,0)+'s';by('clock').textContent=display;
+function timer(){const r=state?.room;
+ const expiry=r?.my_seat_expires_at;
+ if(expiry&&idleCheck!==expiry&&Date.now()+roomClockOffset>=Date.parse(expiry)+16000){
+  idleCheck=expiry;if(!document.hidden)refresh();
+ }
+if(r?.game==='roulette'&&spinStartedFrame===r.spin_started_at&&r.spin_started_at&&rouletteElapsed(r)>=rouletteSpinMs&&by('roulette-rotor')){render();return}document.querySelectorAll('[data-exp]').forEach(e=>{if(+e.dataset.exp<=Date.now())e.remove()});if(r?.status!=='open'||!r?.deadline||!by('clock'))return;const sec=Math.ceil((Date.parse(r.deadline)-Date.now()-roomClockOffset)/1000);const display=Math.max(sec,0)+'s';by('clock').textContent=display;
  const wagerClock=document.querySelector('[data-roulette-clock]');if(wagerClock)wagerClock.textContent=display;const stamp=r.id+r.deadline;if(sec<=0&&!busy&&sentTick!==stamp){sentTick=stamp;action('tick').then(refresh).catch(()=>sentTick='')}}
 setInterval(timer,500);window.addEventListener('online',refresh);window.addEventListener('pageshow',event=>{if(event.persisted)refresh()});document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh()});
 app.addEventListener('click',async e=>{
