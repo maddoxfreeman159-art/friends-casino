@@ -287,10 +287,23 @@ function grandRoom(r,mine,turn,insured){
   if(hostStarts&&club.host)controls=btn('start','Open tournament hand');
   if(mine&&((r.phase==='betting'&&!bet)||(readyForNext&&!hostStarts))){
    const total=blackjackBetCents/100;
-   const valid=total>=r.config.min&&total<=r.config.max&&total<=(mine?.chips??0);
-   controls=chipTray('blackjack-chip')+'<div class="blackjack-bet"><strong>Total bet · '+playMoney(total)+'</strong><small>'+playMoney(r.config.min)+'–'+playMoney(r.config.max)+' play money</small></div>'+
-    (r.config.insurance?'<label><input id="insure" type="checkbox" '+(insured?'checked':'')+'> Insure against a dealer blackjack</label>':'')+
-    '<button type="button" data-cmd="bet" '+(valid?'':'disabled')+'>'+(r.deadline?'Join hand':'Lock bet and start countdown')+'</button>'+btn('blackjack-clear','Clear','','secondary');
+   const {min,max,insurance}=r.config;
+   const balance=mine.chips;
+   const required=total*(insurance&&insured?1.5:1);
+   const valid=total>=min&&total<=max&&required<=balance;
+   let hint='';
+   if(balance<min)hint='Your balance is below the '+playMoney(min)+' table minimum.';
+   else if(total===0)hint='Choose a chip or use the minimum to bet on the next hand.';
+   else if(total<min)hint='Add '+playMoney((Math.round(min*100)-blackjackBetCents)/100)+' to reach the minimum.';
+   else if(total>max)hint='The table maximum is '+playMoney(max)+'.';
+   else if(required>balance)hint='Your balance is too low for this wager'+(insurance&&insured?' with insurance.':'.');
+   const betSummary='<div class="blackjack-bet"><strong>Total bet · '+playMoney(total)+'</strong><small>Available '+playMoney(balance)+' · Minimum '+playMoney(min)+' play money</small>'+
+    (hint?'<small role="status">'+hint+'</small>':'')+'</div>';
+   controls=chipTray('blackjack-chip')+betSummary+
+    (insurance?'<label><input id="insure" type="checkbox" '+(insured?'checked':'')+'> Insure against a dealer blackjack</label>':'')+
+    '<button type="button" data-cmd="bet" '+(valid?'':'disabled')+'>'+(r.deadline?'Join hand':'Lock bet and start countdown')+'</button>'+
+    (balance>=min?btn('blackjack-min','Use '+playMoney(min)+' minimum','','secondary'):'')+
+    (total>0?btn('blackjack-clear','Clear','','secondary'):'');
   }
   if(turn)controls='<div class="blackjack-actions">'+['hit','stand',...(r.config.doubling!==false?['double']:[]),...(r.config.splitting!==false?['split']:[]),...(r.config.surrender?['surrender']:[])].map(a=>btn(a,a==='double'?'Double down':a[0].toUpperCase()+a.slice(1))).join('')+'</div>';
  }
@@ -442,8 +455,9 @@ app.addEventListener('click',async e=>{
   await rpc('fc_chip_adjust',{request_id:crypto.randomUUID(),player_id:val('target'),mode:v,amount:Number(val('qty')),reason});
   tell('Chip adjustment recorded');
  }
- else if(cmd==='blackjack-chip'||cmd==='blackjack-clear'){
-  blackjackBetCents=cmd==='blackjack-clear'?0:blackjackBetCents+Number(v);
+ else if(cmd==='blackjack-chip'||cmd==='blackjack-clear'||cmd==='blackjack-min'){
+  if(cmd==='blackjack-min')blackjackBetCents=Math.round(state.room.config.min*100);
+  else blackjackBetCents=cmd==='blackjack-clear'?0:blackjackBetCents+Number(v);
   render();return;
  }
  else if(cmd==='denom'||cmd==='pick'||cmd==='combo'||cmd==='undo'||cmd==='clear'||cmd==='repeat'){if(cmd==='denom')denom=Number(v);if(cmd==='pick'||cmd==='combo')draft.push([cmd==='combo'?val('combo'):v,denom]);if(cmd==='undo')draft.pop();if(cmd==='clear')draft=[];if(cmd==='repeat')draft=JSON.parse(localStorage.getItem('fcPreviousCents'+roomId)||'[]');render();return}
@@ -513,5 +527,5 @@ function tournament(r){if(!r.config.rounds)return '';let rows=extras.ranks?.leng
 function rules(){return '<details><summary>House rules and sound</summary><p>Blackjack pays 3:2. Wins pay even money. Pushes return your wager. Double on your first two cards, or split a pair once. Split aces receive one card each. A timeout stands. At roulette, straight bets pay 35:1 and even-money bets lose on zero and double zero. Lock your chips before the timer ends.</p><label><input type="checkbox" id="sound" '+(localStorage.fcSound==='yes'?'checked':'')+' > Turn sound</label></details>'}
 setInterval(()=>{if(!document.hidden&&state?.member&&!busy){if(roomId)refresh();else if(!document.querySelector('details[open]')&&!document.activeElement?.matches('input,textarea,select'))refresh()}},60000);
 
-document.addEventListener('change',e=>{if(e.target.id==='sound')localStorage.fcSound=e.target.checked?'yes':'no'});
+document.addEventListener('change',e=>{if(e.target.id==='sound')localStorage.fcSound=e.target.checked?'yes':'no';if(e.target.id==='insure')render()});
 
