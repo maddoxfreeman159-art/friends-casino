@@ -26,20 +26,33 @@ function entryScreen(title,content){
 const guestEmailSuffix='@friends-casino.invalid';
 let entryMode, signedInHandle=null;
 
-function loginAddress(value){
- const identifier=value?.trim().toLowerCase();
- if(identifier?.includes('@'))return identifier;
- if(/^[a-f0-9]{24}$/.test(identifier||''))return identifier+guestEmailSuffix;
- throw Error('Enter your casino email or the 24-character player sign-in ID. Your display name will not sign you in.');
+async function signIn(identifier,password){
+ if(!identifier||!password)throw Error('Enter your name and password.');
+ const normalized=identifier.toLowerCase();
+ if(normalized.includes('@')||/^[a-f0-9]{24}$/.test(normalized)){
+  const email=normalized.includes('@')?normalized:normalized+guestEmailSuffix;
+  const {error}=await client.auth.signInWithPassword({email,password});
+  if(error)throw Error(error.code==='invalid_credentials'?'Check your sign-in ID or email and password.':error.message);
+  return;
+ }
+ const response=await fetch(url+'/functions/v1/fc-sign-in',{
+  method:'POST',headers:{apikey:key,'Content-Type':'application/json'},
+  body:JSON.stringify({name:identifier,password})
+ });
+ const data=await response.json();
+ if(!response.ok)throw Error(data.error||'Could not sign in by name.');
+ const {error}=await client.auth.setSession(data);
+ if(error)throw Error(error.message);
 }
+
 function login(){
  const invited=!!sessionStorage.getItem('fcInvite');
  const currentMode=invited?'invite':'login';
  if(entryMode===currentMode&&by('password'))return;
  entryMode=currentMode;
- const identity=invited?input('name','Player name'):input('login','Email or player sign-in ID','text',localStorage.fcHandle||'').replace('<input ','<input autocomplete="username" autocapitalize="none" spellcheck="false" ');
- const guidance=invited?'<p>Create your casino password (6–12 characters), then accept the invitation.</p>':'<p>Use the 24-character player sign-in ID you received when joining, or your casino email if you set up the owner account. Your player name is shown at the table.</p>';
- app.innerHTML=entryScreen(invited?'Take your seat':'Member sign-in',guidance+identity+input('password','Password','password').replace('<input ','<input autocomplete="'+(invited?'new-password':'current-password')+'" ')+(invited?agreement:'')+btn(invited?'enroll':'signin',invited?'Accept invitation':'Enter clubhouse')+(!invited?'<details><summary>Owner setup</summary><p>For the original owner account only.</p>'+btn('owner-register','First-time owner setup','','secondary')+'</details>':''));
+ const identity=invited?input('name','Player name'):input('login','Player name, sign-in ID, or email','text',localStorage.fcHandle||'').replace('<input ','<input autocomplete="username" autocapitalize="none" spellcheck="false" ');
+ const guidance=invited?'<p>Create your casino password (6–12 characters), then accept the invitation.</p>':'<p>Enter your player name and casino password. If you share a name with another member, use your player sign-in ID. New players need a personal invitation.</p>';
+ app.innerHTML=entryScreen(invited?'Take your seat':'Member sign-in',guidance+identity+input('password','Password','password').replace('<input ','<input autocomplete="'+(invited?'new-password':'current-password')+'" ')+(invited?agreement:'')+btn(invited?'enroll':'signin',invited?'Accept invitation':'Enter clubhouse'));
 }
 function lobbyOverview(){
  const online=club.online||[], tables=state.tables.filter(t=>club[t.game]!==false&&t.status!=='finished');
@@ -506,13 +519,8 @@ setInterval(timer,500);window.addEventListener('online',refresh);window.addEvent
 app.addEventListener('click',async e=>{
  const b=e.target.closest('button[data-cmd]');if(!b||busy)return;const cmd=b.dataset.cmd,v=b.dataset.value;busy=true;b.disabled=true;
  try{
- if(cmd==='owner-register'||cmd==='signin'){
- const email=loginAddress(val('login')),password=by('password').value;
- const {data,error}=cmd==='signin'?await client.auth.signInWithPassword({email,password}):await client.auth.signUp({email,password,options:{emailRedirectTo:location.origin+location.pathname}});if(error){
-  if(cmd==='signin'&&error.code==='invalid_credentials')throw Error('Check your casino email or player sign-in ID and password. First time playing? Open your personal invitation link.');
-  throw error;
- }
- if(!data.session){tell('Check your project email for confirmation, then return here and sign in.');return}
+ if(cmd==='signin'){
+  await signIn(val('login'),by('password').value);
  }else if(cmd==='enroll'){
  const password=by('password').value,name=val('name'),accepted=by('agree').checked;
  if(password.length<6||password.length>12)throw Error('Choose a password of 6–12 characters.');
