@@ -73,3 +73,15 @@ body{background:#0c1715;color:#f5efe1}header{border-bottom-color:#79684466}heade
 .dealer-motion-origin img{position:absolute;top:0;right:0;width:clamp(82px,25cqw,205px);height:auto;opacity:0;transform-origin:100% 0;pointer-events:none}
 .emerald-wager{display:inline-flex;align-items:center;gap:3px;border:1px solid #d7ad64;background:#30270e;padding:2px 5px;transform-origin:center}
 .emerald-wager::before{content:'';width:11px;height:11px;border:2px dashed #ffedc4;border-radius:100%;background:#a26e39;box-shadow:0 1px 0 #362414;flex:none}
+
+#home-screen-shortcut { margin: .75rem 0; }
+#home-screen-dialog {
+ width: min(28rem, calc(100% - 2rem));
+ padding: 1.5rem;
+ border: 1px solid #796844;
+ border-radius: 1rem;
+ background: #152521;
+ color: #f5efe1;
+}
+#home-screen-dialog::backdrop { background: rgb(0 0 0 / 70%); }
+#home-screen-dialog h2 { margin: .75rem 0 .5rem; }
