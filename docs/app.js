@@ -289,14 +289,14 @@ function grandRoom(r,mine,turn,insured){
    const total=blackjackBetCents/100;
    const {min,max,insurance}=r.config;
    const balance=mine.chips;
-   const required=total*(insurance&&insured?1.5:1);
-   const valid=total>=min&&total<=max&&required<=balance;
+   const hasFunds=blackjackBetCents*(insurance&&insured?3:2)<=Math.round(balance*200);
+   const valid=total>=min&&total<=max&&hasFunds;
    let hint='';
    if(balance<min)hint='Your balance is below the '+playMoney(min)+' table minimum.';
    else if(total===0)hint='Choose a chip or use the minimum to bet on the next hand.';
    else if(total<min)hint='Add '+playMoney((Math.round(min*100)-blackjackBetCents)/100)+' to reach the minimum.';
    else if(total>max)hint='The table maximum is '+playMoney(max)+'.';
-   else if(required>balance)hint='Your balance is too low for this wager'+(insurance&&insured?' with insurance.':'.');
+   else if(!hasFunds)hint='Your balance is too low for this wager'+(insurance&&insured?' with insurance.':'.');
    const betSummary='<div class="blackjack-bet"><strong>Total bet · '+playMoney(total)+'</strong><small>Available '+playMoney(balance)+' · Minimum '+playMoney(min)+' play money</small>'+
     (hint?'<small role="status">'+hint+'</small>':'')+'</div>';
    controls=chipTray('blackjack-chip')+betSummary+
