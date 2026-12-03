@@ -23,15 +23,23 @@ async function rpc(name,args={}){const {data,error}=await client.rpc(name,args);
 function entryScreen(title,content){
  return '<section class="member-entry"><div class="salon-photo" aria-hidden="true"></div><div class="entry-form"><img class="club-mark" src="./icons/ace-180.png" alt=""><h1>'+title+'</h1>'+content+'</div></section>';
 }
-let entryMode;
+const guestEmailSuffix='@friends-casino.invalid';
+let entryMode, signedInHandle=null;
+
+function loginAddress(value){
+ const identifier=value?.trim().toLowerCase();
+ if(identifier?.includes('@'))return identifier;
+ if(/^[a-f0-9]{24}$/.test(identifier||''))return identifier+guestEmailSuffix;
+ throw Error('Enter your casino email or the 24-character player sign-in ID. Your display name will not sign you in.');
+}
 function login(){
  const invited=!!sessionStorage.getItem('fcInvite');
  const currentMode=invited?'invite':'login';
  if(entryMode===currentMode&&by('password'))return;
  entryMode=currentMode;
- const identity=invited?input('name','Player name'):input('login','Email or player sign-in ID','text',localStorage.fcHandle||'');
- const guidance=invited?'<p>Create your casino password (6–12 characters), then accept the invitation.</p>':'<p>Already a member? Enter your casino email or player sign-in ID. New players must open their personal invitation link first.</p>';
- app.innerHTML=entryScreen(invited?'Take your seat':'Member sign-in',guidance+identity+input('password','Password','password')+(invited?agreement:'')+btn(invited?'enroll':'signin',invited?'Accept invitation':'Enter clubhouse')+(!invited?'<details><summary>Owner setup</summary><p>For the original owner account only.</p>'+btn('owner-register','First-time owner setup','','secondary')+'</details>':''));
+ const identity=invited?input('name','Player name'):input('login','Email or player sign-in ID','text',localStorage.fcHandle||'').replace('<input ','<input autocomplete="username" autocapitalize="none" spellcheck="false" ');
+ const guidance=invited?'<p>Create your casino password (6–12 characters), then accept the invitation.</p>':'<p>Use the 24-character player sign-in ID you received when joining, or your casino email if you set up the owner account. Your player name is shown at the table.</p>';
+ app.innerHTML=entryScreen(invited?'Take your seat':'Member sign-in',guidance+identity+input('password','Password','password').replace('<input ','<input autocomplete="'+(invited?'new-password':'current-password')+'" ')+(invited?agreement:'')+btn(invited?'enroll':'signin',invited?'Accept invitation':'Enter clubhouse')+(!invited?'<details><summary>Owner setup</summary><p>For the original owner account only.</p>'+btn('owner-register','First-time owner setup','','secondary')+'</details>':''));
 }
 function lobbyOverview(){
  const online=club.online||[], tables=state.tables.filter(t=>club[t.game]!==false&&t.status!=='finished');
@@ -45,7 +53,10 @@ function lobbyOverview(){
 async function refresh(){
  if(refreshing){again=true;return}refreshing=true;
  try{
- const {data:{session}}=await client.auth.getSession();if(!session){login();return}
+ const {data:{session}}=await client.auth.getSession();if(!session){signedInHandle=null;login();return}
+ const email=session.user?.email?.toLowerCase();
+ signedInHandle=email?.endsWith(guestEmailSuffix)?email.slice(0,-guestEmailSuffix.length):null;
+ if(signedInHandle)localStorage.fcHandle=signedInHandle;
  const previousRoom=roomId;
  try{state=await rpc('fc_view',{rid:roomId})}
  catch(error){
@@ -202,7 +213,7 @@ function render(){
 
 
  const chatText=by('message')?.value,focus=document.activeElement?.id;
- if(!r){animateBlackjackDeal(null);app.innerHTML=lobbyOverview()+(state.chips>0?btn('cash-out','Cash out play chips','','secondary'):'')+(state.admin?admin()+chipActivityDashboard()+memberProfitLossDashboard()+management():'')+rules()+'<details><summary>Personal history</summary>'+state.history.map(h=>'<p>'+esc(h.name)+' · Round '+h.round_no+' · '+playMoney(h.net)+' play money</p>').join('')+'</details><details><summary>Tournament wins</summary>'+state.leaders.map(l=>'<p>'+esc(l.display_name)+' · '+l.wins+'</p>').join('')+'</details>'+(localStorage.fcHandle?'<p>Your sign-in ID: <code>'+esc(localStorage.fcHandle)+'</code></p>':'')+btn('logout','Sign out','','secondary');return}
+ if(!r){animateBlackjackDeal(null);app.innerHTML=lobbyOverview()+(state.chips>0?btn('cash-out','Cash out play chips','','secondary'):'')+(state.admin?admin()+chipActivityDashboard()+memberProfitLossDashboard()+management():'')+rules()+'<details><summary>Personal history</summary>'+state.history.map(h=>'<p>'+esc(h.name)+' · Round '+h.round_no+' · '+playMoney(h.net)+' play money</p>').join('')+'</details><details><summary>Tournament wins</summary>'+state.leaders.map(l=>'<p>'+esc(l.display_name)+' · '+l.wins+'</p>').join('')+'</details>'+(signedInHandle?'<p>Your player sign-in ID <code>'+esc(signedInHandle)+'</code> '+btn('copy-signin-id','Copy sign-in ID','','secondary')+'</p>':'')+btn('logout','Sign out','','secondary');return}
  const mine=r.seats.find(s=>s.id===state.id),turn=r.turn===state.id;
  if(turn&&localStorage.fcSound==='yes'&&window.fcSoundTurn!==r.deadline){window.fcSoundTurn=r.deadline;try{const a=new AudioContext(),o=a.createOscillator(),g=a.createGain();g.gain.value=.05;o.connect(g);g.connect(a.destination);o.start();o.stop(a.currentTime+.12);o.onended=()=>a.close()}catch{}}
  app.innerHTML='<div class="row">'+btn('leave','← Lobby','','secondary')+'<small>'+esc(r.game.toUpperCase())+' · ROUND '+r.round+(r.config.rounds?' OF '+r.config.rounds:'')+'</small></div><h1>'+esc(r.name)+'</h1><div class="game">' + (r.game==='blackjack'?grandRoom(r,mine,turn,insured):roulette(r)) + '<details id="chat" '+(chatOpen||innerWidth>700?'open':'')+'><summary>Table chat</summary><div class="chatlog">'+r.chat.filter(m=>Date.parse(m.sent)>Date.now()-3600000).map(m=>'<p data-exp="'+(Date.parse(m.sent)+3600000)+'"><strong>'+esc(m.display_name)+'</strong> <small>'+new Date(m.sent).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'})+'</small><br>'+esc(m.body)+' '+esc(extras.reactions?.[m.id]||'')+' '+['👍','♥','🎉'].map(x=>btn('react',x,m.id+'|'+x,'secondary')).join('')+'</p>').join('')+'</div><textarea id="message" maxlength="500" placeholder="Message your table"></textarea><div class="row">'+btn('dictate','🎙 Dictate','','secondary')+btn('send','Send')+'</div></details></div>'+rules()+(club.host?hostControls():'');
@@ -496,7 +507,7 @@ app.addEventListener('click',async e=>{
  const b=e.target.closest('button[data-cmd]');if(!b||busy)return;const cmd=b.dataset.cmd,v=b.dataset.value;busy=true;b.disabled=true;
  try{
  if(cmd==='owner-register'||cmd==='signin'){
- let email=val('login'),password=by('password').value;if(!email.includes('@'))email+='@friends-casino.invalid';
+ const email=loginAddress(val('login')),password=by('password').value;
  const {data,error}=cmd==='signin'?await client.auth.signInWithPassword({email,password}):await client.auth.signUp({email,password,options:{emailRedirectTo:location.origin+location.pathname}});if(error){
   if(cmd==='signin'&&error.code==='invalid_credentials')throw Error('Check your casino email or player sign-in ID and password. First time playing? Open your personal invitation link.');
   throw error;
@@ -531,6 +542,7 @@ app.addEventListener('click',async e=>{
  else if(cmd==='join'){await action('join',{},v);roomId=v;draft=[]}
  else if(cmd==='leave'){await action('leave');roomId=null;draft=[]}
  else if(cmd==='invite'){const token=await rpc('fc_issue_invitation',{expires_at:new Date(Date.now()+Number(val('days'))*86400000).toISOString(),starting_chips:Number(val('initial'))});const link=location.origin+location.pathname+'#invite='+token;by('inviteOut').innerHTML='<label>Personal invitation<input readonly id="sharelink"></label>'+btn('copy','Copy link');by('sharelink').value=link;return}
+ else if(cmd==='copy-signin-id'){if(signedInHandle){await navigator.clipboard.writeText(signedInHandle);tell('Player sign-in ID copied')}return}
  else if(cmd==='copy'){await navigator.clipboard.writeText(by('sharelink').value);tell('Invitation copied');return}
  else if(cmd==='create'){let options={};for(const k of ['min','max','capacity','seconds','rounds','decks'])options[k]=Number(val(k));options.start=Number(val('starting'));for(const k of ['american','soft17','surrender','insurance','splitting','doubling'])options[k]=by(k).checked;await rpc('fc_room_create',{title:val('title'),game:val('game'),options})}
  else if(cmd==='players'){const rows=await rpc('fc_admin_players');by('players').innerHTML='<select id="target">'+rows.map(p=>'<option value="'+p.id+'">'+esc(p.name)+' · '+playMoney(p.chips)+' play</option>').join('')+'</select>'+input('qty','Play amount ($)','number',100)+'<div class="row">'+['add','remove','reset'].map(c=>btn('adjust',c,c)).join('')+'</div><div class="row">'+['approve','suspend','mute','unmute','host','unhost','reset_all'].map(c=>btn('control',c.replace('_',' '),c,'secondary')).join('')+'</div>';return}
@@ -567,7 +579,7 @@ app.addEventListener('click',async e=>{
  await refresh();
  }catch(err){tell(err.message||'Please reconnect and try again.')}finally{busy=false;b.disabled=false}
 });
-if(client){client.auth.onAuthStateChange(event=>{if(event==='SIGNED_OUT'){roomId=null;seatingRoomId=null;state=null;animateBlackjackDeal(null);login()}});refresh()}else app.textContent='The sign-in service could not load. Reconnect and reload.';
+if(client){client.auth.onAuthStateChange(event=>{if(event==='SIGNED_OUT'){roomId=null;seatingRoomId=null;state=null;signedInHandle=null;animateBlackjackDeal(null);login()}});refresh()}else app.textContent='The sign-in service could not load. Reconnect and reload.';
 if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{});
 
 function chipActivityDashboard(){
