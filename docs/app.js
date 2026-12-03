@@ -80,6 +80,7 @@ async function refresh(){
   roomId=null;draft=[];seatingRoomId=null;state.room=null;
   tell('Your seat was released. Choose an open seat to rejoin.');
  }
+ if(state.inactive){app.innerHTML=entryScreen('Membership inactive','<p>Contact the club owner for access.</p>'+btn('logout','Sign out','','secondary'));return}
  if(!state.member){app.innerHTML=entryScreen('Claim your seat',input('name','Player name')+agreement+btn('claim','Accept and enter')+btn('logout','Sign out','','secondary'));return}
  if(!roomId&&state.seat){roomId=state.seat;again=true;return}
  if(Date.now()-lastClub>55000){await rpc('fc_heartbeat');club=await rpc('fc_club');lastClub=Date.now()}
@@ -553,7 +554,15 @@ app.addEventListener('click',async e=>{
  else if(cmd==='copy-signin-id'){if(signedInHandle){await navigator.clipboard.writeText(signedInHandle);tell('Player sign-in ID copied')}return}
  else if(cmd==='copy'){await navigator.clipboard.writeText(by('sharelink').value);tell('Invitation copied');return}
  else if(cmd==='create'){let options={};for(const k of ['min','max','capacity','seconds','rounds','decks'])options[k]=Number(val(k));options.start=Number(val('starting'));for(const k of ['american','soft17','surrender','insurance','splitting','doubling'])options[k]=by(k).checked;await rpc('fc_room_create',{title:val('title'),game:val('game'),options})}
- else if(cmd==='players'){const rows=await rpc('fc_admin_players');by('players').innerHTML='<select id="target">'+rows.map(p=>'<option value="'+p.id+'">'+esc(p.name)+' · '+playMoney(p.chips)+' play</option>').join('')+'</select>'+input('qty','Play amount ($)','number',100)+'<div class="row">'+['add','remove','reset'].map(c=>btn('adjust',c,c)).join('')+'</div><div class="row">'+['approve','suspend','mute','unmute','host','unhost','reset_all'].map(c=>btn('control',c.replace('_',' '),c,'secondary')).join('')+'</div>';return}
+ else if(cmd==='players'){const rows=await rpc('fc_admin_players');by('players').innerHTML='<select id="target">'+rows.map(p=>'<option value="'+p.id+'" data-last-seen="'+esc(p.last_seen||'')+'">'+esc(p.name)+(p.name_released?' (name released)':p.active?'':' (inactive)')+' · '+playMoney(p.chips)+' play</option>').join('')+'</select>'+input('qty','Play amount ($)','number',100)+'<div class="row">'+['add','remove','reset'].map(c=>btn('adjust',c,c)).join('')+'</div><div class="row">'+['approve','suspend','mute','unmute','host','unhost','reset_all'].map(c=>btn('control',c.replace('_',' '),c,'secondary')).join('')+btn('release-player-name','Release player name','','secondary')+'</div>';return}
+ else if(cmd==='release-player-name'){
+  const player=by('target')?.selectedOptions[0];
+  if(!player)return;
+  const activity=player.dataset.lastSeen?' Last seen '+new Date(player.dataset.lastSeen).toLocaleString()+'.':'';
+  if(!confirm('Deactivate this member and make their name available? Their chip balance and history will be kept.'+activity))return;
+  await rpc('fc_release_player_name',{player_id:player.value});
+  tell('Player name released.');
+ }
  else if(cmd==='cash-out'){
   if(!confirm('Clear your current play-chip balance? Maddox can see the record in his dashboard. Play chips have no cash value.'))return;
   const cleared=await rpc('fc_cash_out_chips',{request_id:crypto.randomUUID()});

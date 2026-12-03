@@ -15,6 +15,9 @@ Deno.serve(async req=>{
  const {data:valid,error}=await admin.rpc("fc_guest_invite_valid",{token});
  if(error){console.error("Invitation validation failed",error.code);return reply(503,{error:"Could not check the invitation. Please try again."});}
  if(!valid)return reply(403,{error:"This invitation has expired, was revoked, or has already been used. Ask the host for a new link."});
+ const {data:taken,error:nameError}=await admin.rpc("fc_guest_name_taken",{player_name:name});
+ if(nameError)return reply(503,{error:"Could not check the player name. Please try again."});
+ if(taken)return reply(409,{error:"That name is already taken. Choose another player name."});
  // One identity per unguessable invitation. Unique email prevents concurrent creation.
  const digest=new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(token)));
  const handle=Array.from(digest.slice(0,12),x=>x.toString(16).padStart(2,"0")).join("");
@@ -28,7 +31,11 @@ Deno.serve(async req=>{
  const {data,error:login}=await guest.auth.signInWithPassword({email,password});
  if(login||!data.session){await admin.auth.admin.deleteUser(created.user.id);return reply(400,{error:"Could not establish account"});}
  const {error:claim}=await guest.rpc("fc_redeem",{token,player_name:name.trim(),accepted,agreement_version:version});
- if(claim){await admin.auth.admin.deleteUser(created.user.id);return reply(409,{error:"Invitation unavailable"});}
+ if(claim){
+  await admin.auth.admin.deleteUser(created.user.id);
+  if(claim.code==="FC001")return reply(409,{error:"That name is already taken. Choose another player name."});
+  return reply(409,{error:"Invitation unavailable"});
+ }
  return reply(200,{handle,access_token:data.session.access_token,refresh_token:data.session.refresh_token});
  }catch(error){console.error("Enrollment request failed",error instanceof Error?error.name:"unknown");return reply(400,{error:"Could not read the enrollment request. Reload your invitation and try again."});}
 });
