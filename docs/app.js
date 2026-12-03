@@ -205,12 +205,13 @@ function blackjackCards(cards, owner, hidden=false){
 }
 
 let previousBlackjackHand=null;
+let emeraldGesture=null;
 const dealingCards=new Map();
 const blackjackDealSpacing=900,blackjackCardTravel=1350,blackjackHandPass=840;
 const dealerReach=(x,y)=>({x:Math.max(-62,Math.min(36,x*.2)),y:Math.max(-12,Math.min(42,y*.23))});
 function animateBlackjackDeal(room){
  if(room?.game!=='blackjack'){
-  previousBlackjackHand=null;dealingCards.clear();return;
+  previousBlackjackHand=null;dealingCards.clear();emeraldGesture=null;return;
  }
  const table=document.querySelector('.grand-room');
  const source=table?.querySelector('.deal-source');
@@ -218,19 +219,26 @@ function animateBlackjackDeal(room){
  const cards=Array.from(table.querySelectorAll('[data-hand]'));
  const slot=card=>card.dataset.hand+':'+card.dataset.index;
  const round=room.id+':'+room.round;
- const previous=previousBlackjackHand?.round===round?previousBlackjackHand:null;
- if(!previous)dealingCards.clear();
- previousBlackjackHand={round,phase:room.phase,cards:new Map(cards.map(card=>[slot(card),card.dataset.value]))};
- if(!previous||matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+
+ const last=previousBlackjackHand;
+ const previous=last?.round===round?last:null;
+ if(!previous){dealingCards.clear();emeraldGesture=null;}
+ previousBlackjackHand={round,phase:room.phase,turn:room.turn,motion:room.blackjack_motion?.id,cards:new Map(cards.map(card=>[slot(card),card.dataset.value]))};
+ if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;
  const now=performance.now();
+ if(!previous){
+  if(last?.round.startsWith(room.id+':')&&room.phase==='betting')animateEmeraldGesture(room,table,last,now,now);
+  return;
+ }
  const changed=cards.filter(card=>{
   const old=previous.cards.get(slot(card));
   return old!==card.dataset.value&&(old!==undefined||previous.phase==='betting'||previous.phase==='playing');
  });
  changed.sort((a,b)=>Number(a.dataset.index)-Number(b.dataset.index)||
   Number(a.dataset.hand==='dealer')-Number(b.dataset.hand==='dealer'));
+ const justStood=room.blackjack_motion?.kind==='stand'&&room.blackjack_motion.id!==previous.motion;
  const afterQueuedPasses=Array.from(dealingCards.values()).reduce((start,event)=>
-  event.flip?start:Math.max(start,event.starts+blackjackDealSpacing),now);
+  event.flip?start:Math.max(start,event.starts+blackjackDealSpacing),now+(justStood?950:0));
  changed.forEach((card,index)=>{
   const flip=previous.cards.get(slot(card))==='hidden';
   dealingCards.set(slot(card),{starts:afterQueuedPasses+index*blackjackDealSpacing,value:card.dataset.value,flip});
@@ -286,6 +294,64 @@ function animateBlackjackDeal(room){
   }
   const gesture=hand.animate(frames,{duration,delay:Math.max(0,first-now)});
   if(now>first)gesture.currentTime=now-first;
+ }
+ animateEmeraldGesture(room,table,previous,now,
+  Math.max(now,...Array.from(dealingCards.values(),event=>event.starts+(event.flip?620:blackjackCardTravel))));
+
+}
+
+function animateEmeraldGesture(room,table,previous,now,cardsDoneAt){
+ const origin=table.querySelector('.dealer-motion-origin');
+ if(!origin)return;
+ const motion=room.blackjack_motion;
+ const pending=[];
+ if(motion?.id!==previous.motion&&(motion?.kind==='bet'||motion?.kind==='stand')){
+  pending.push({kind:motion.kind,player:motion.player,start:now,length:motion.kind==='stand'?1200:1150});
+ }
+ const justHit=motion?.kind==='hit'&&motion.id!==previous.motion;
+ if(room.phase==='playing'&&room.turn&&(room.turn!==previous.turn||previous.phase!=='playing'||justHit)){
+  pending.push({kind:'offer',player:room.turn,start:cardsDoneAt+80,length:1400});
+ }
+ // A wager can open the next round while the previous hand is still on screen.
+ if(pending.length){
+  let availableAt=now;
+  emeraldGesture=pending.map(event=>{
+   const start=Math.max(event.start,availableAt);
+   availableAt=start+event.length;
+   return {...event,start};
+  });
+ }
+ for(const event of emeraldGesture||[]){
+  const elapsed=now-event.start;
+  if(elapsed>=event.length)continue;
+  const kind=event.kind;
+  const art=table.querySelector(kind==='offer'?'.dealer-offer-hand':'.dealer-sweep-hand');
+  const spot=Array.from(table.querySelectorAll('[data-emerald-player]')).find(el=>el.dataset.emeraldPlayer===event.player);
+  const target=(kind==='bet'?spot?.querySelector('.emerald-wager'):spot?.querySelector('.emerald-cards'))||spot;
+  if(!art||!target)continue;
+  const anchor=origin.getBoundingClientRect();
+  const end=target.getBoundingClientRect();
+  const x=end.left+end.width/2-anchor.left;
+  const y=end.top+end.height/2-anchor.top;
+  const width=art.getBoundingClientRect().width;
+  if(!width)continue;
+  const angle=Math.atan2(y,x)-Math.atan2(.86,-.86);
+  const extension=Math.max(.42,Math.hypot(x,y)/(width*1.216));
+  const pose=(scale,turn=0)=>'rotate('+(angle+turn)+'rad) scale('+(extension*scale)+')';
+  const frames=[
+   {opacity:0,transform:pose(.45),offset:0},
+   {opacity:1,transform:pose(1,kind==='stand'?-.18:0),offset:.4,easing:'ease-in-out'},
+   {opacity:1,transform:pose(1,kind==='stand'?.25:0),offset:.66},
+   {opacity:0,transform:pose(.5),offset:1}
+  ];
+  const options={duration:event.length,delay:Math.max(0,-elapsed),fill:'none',easing:'ease-in-out'};
+  const gesture=art.animate(frames,options);
+  if(elapsed>0)gesture.currentTime=elapsed;
+  if(kind==='bet'){
+   const chip=target.animate([{transform:'scale(1)'},{transform:'scale(.87)',offset:.5},{transform:'scale(1)'}],
+    {duration:260,delay:Math.max(0,event.length*.4-elapsed),easing:'ease-out'});
+   if(elapsed>event.length*.4)chip.currentTime=elapsed-event.length*.4;
+  }
  }
 }
 
@@ -344,7 +410,7 @@ function emeraldTable(room,mine,choosing){
   const label='<strong>'+esc(player.name)+(current?'<small> · You</small>':'')+'</strong>';
   const cards=blackjackPlayerCards(player);
   const wager=player.wager?'<span class="emerald-wager">'+playMoney(player.wager)+'</span>':'';
-  return '<li class="emerald-spot'+style+(current?' emerald-you':'')+(active?' emerald-turn':'')+'">'+
+  return '<li class="emerald-spot'+style+(current?' emerald-you':'')+(active?' emerald-turn':'')+'" data-emerald-player="'+esc(player.id)+'">'+
    (cards?'<div class="emerald-cards">'+cards+'</div>':'')+
    '<div class="emerald-seat-label">'+label+(wager||status?'<div class="emerald-seat-meta">'+wager+
     (status?'<span class="emerald-result result-'+esc(player.action==='win capped'?'cap':player.action)+'">'+status+'</span>':'')+
@@ -352,7 +418,7 @@ function emeraldTable(room,mine,choosing){
  };
  const dealer=choosing?'':blackjackCards(room.dealer,'dealer',room.phase==='playing');
  return '<div class="emerald-table"><div class="emerald-art"><img src="./images/emerald-dealer.webp" alt="Dealer, card shoe, and curved green blackjack table">'+
-  '<span class="deal-source" aria-hidden="true"></span><img class="dealer-reaching-hand" src="./images/dealer-hand.webp" alt="" aria-hidden="true"></div>'+
+  '<span class="deal-source" aria-hidden="true"></span><img class="dealer-reaching-hand" src="./images/dealer-hand.webp" alt="" aria-hidden="true"><span class="dealer-motion-origin" aria-hidden="true"><img class="dealer-offer-hand" src="./images/dealer-invite.webp" alt=""><img class="dealer-sweep-hand" src="./images/dealer-stand.webp" alt=""></span></div>'+
   (dealer?'<div class="grand-hand emerald-dealer-cards" aria-label="Dealer hand">'+dealer+'</div>':'')+
   '<div class="emerald-felt-type" aria-hidden="true"><b>BLACKJACK</b><span>Pays 3 to 2</span></div>'+
   '<ol class="emerald-seats" aria-label="Blackjack seats">'+slots.map(spot).join('')+'</ol></div>';
