@@ -222,7 +222,7 @@ function rouletteBets(room){
   (locked?'Wager locked':betting?'<span data-roulette-clock></span> · '+playMoney(room.config.min)+'–'+playMoney(room.config.max)+' per spin':'')+
   '</small></div>'+(betting?'<button type="button" data-cmd="bet" '+(total<room.config.min||total>room.config.max||total>(mine?.chips??0)?'disabled':'')+'>Lock wager</button>':'')+'</div>';
  const feeNote=room.phase==='betting'&&room.roulette_fee_enabled?
-  '<p class="session-win-limit">5% play-chip fee on this spin’s total wager. Fractions of a cent carry forward.</p>':'';
+  '<p class="session-win-limit">'+(room.roulette_fee_percent??5)+'% play-chip fee on this spin’s total wager. Fractions of a cent carry forward.</p>':'';
  return totalLine+feeNote+
   (betting?chipTray('denom',denom):'')+
   '<div class="board">'+numbers.map(n=>cell(n,'straight-'+n,'pocket-'+pocketColor(n))).join('')+'</div>'+
@@ -235,7 +235,7 @@ function rouletteBets(room){
 function blackjackFeeNote(room){
  if(!room.blackjack_fee_enabled)return '';
  const fee=room.my_blackjack_fee;
- return '<p class="session-win-limit">'+(room.phase==='settled'&&fee>0?'Blackjack fee charged · '+playMoney(fee)+' play money':'3% fee on the final wager, including doubles and splits. Fractions carry forward.')+'</p>';
+ return '<p class="session-win-limit">'+(room.phase==='settled'&&fee>0?'Blackjack fee charged · '+playMoney(fee)+' play money':(room.blackjack_fee_percent??3)+'% fee on the final wager, including doubles and splits. Fractions carry forward.')+'</p>';
 }
 
 function sessionWinLimit(room){
@@ -325,12 +325,15 @@ function animateBlackjackDeal(room){
 
  const origin=source.getBoundingClientRect();
  const passes=[];
+ const handArrivals=new Map();
  for(const card of cards){
   const event=dealingCards.get(slot(card));
   if(!event||event.value!==card.dataset.value)continue;
   const elapsed=now-event.starts;
   const duration=event.flip?620:blackjackCardTravel;
   if(elapsed>=duration){dealingCards.delete(slot(card));continue}
+  const owner=card.dataset.hand;
+  handArrivals.set(owner,Math.max(handArrivals.get(owner)||0,duration-elapsed));
   const target=card.getBoundingClientRect();
   const dx=origin.left-target.left-target.width/2;
   const dy=origin.top-target.top-target.height/2;
@@ -349,6 +352,10 @@ function animateBlackjackDeal(room){
   const animation=card.animate(frames,{duration,delay:Math.max(0,-elapsed),fill:'backwards'});
   if(elapsed>0)animation.currentTime=elapsed;
   if(!event.flip)passes.push({starts:event.starts,x:-dx,y:-dy});
+ }
+ for(const total of table.querySelectorAll('[data-score-for]')){
+  const delay=handArrivals.get(total.dataset.scoreFor);
+  if(delay)total.animate([{visibility:'hidden'},{visibility:'visible'}],{duration:1,delay,fill:'backwards'});
  }
  const hand=table.querySelector('.dealer-reaching-hand');
  if(hand&&passes.length){
@@ -503,11 +510,19 @@ function emeraldTable(room,mine,choosing){
   '<ol class="emerald-seats" aria-label="Blackjack seats">'+slots.map(spot).join('')+'</ol></div>';
 }
 
+function blackjackHandTotal(cards,owner){
+ const ranks=cards.map(card=>card%13+1);
+ const low=ranks.reduce((total,rank)=>total+Math.min(rank,10),0);
+ const total=ranks.includes(1)&&low<=11?low+' or '+(low+10):String(low);
+ return '<span class="blackjack-hand-total" data-score-for="'+esc(owner)+'" aria-label="Hand total '+total+'">'+
+  total+(low>21?' · Bust':'')+'</span>';
+}
+
 function blackjackPlayerCards(player){
  if(!player?.cards?.length)return '';
  const split=player.split_cards||[];
- const finished=split.length?'<div class="split-hand"><small>Hand 1</small>'+blackjackCards(split,player.id+':finished')+'</div>':'';
- const current=blackjackCards(player.cards,player.id);
+ const finished=split.length?'<div class="split-hand"><small>Hand 1</small>'+blackjackCards(split,player.id+':finished')+blackjackHandTotal(split,player.id+':finished')+'</div>':'';
+ const current=blackjackCards(player.cards,player.id)+blackjackHandTotal(player.cards,player.id);
  return finished+(split.length?'<div class="split-hand"><small>Hand 2</small>'+current+'</div>':current);
 }
 function seatMap(table, choosing, center){
@@ -643,7 +658,7 @@ app.addEventListener('click',async e=>{
  else if(cmd==='bet'){if(state.room.game==='blackjack')await action('bet',{amount:blackjackBetCents/100,insurance:!!by('insure')?.checked});else{await action('bet',{bets:selectedWagers()});localStorage.setItem('fcPreviousCents'+roomId,JSON.stringify(draft));draft=[]}}
  else if(cmd==='send'){await action('chat',{body:val('message')});by('message').value=''}
  else if(cmd==='react'){let [mid,emoji]=v.split('|');await rpc('fc_react',{rid:roomId,mid:Number(mid),emoji})}
- else if(cmd==='control'){const target=roomId||val('target')||null;const args={body:val('announcement'),amount:Number(val('qty')),name:val('brand'),logo:val('logo'),blackjack:by('enablebj')?.checked,roulette:by('enabler')?.checked,session_win_cap:by('session-win-cap')?.checked,blackjack_fee:by('blackjack-fee')?.checked,roulette_fee:by('roulette-fee')?.checked,id:val('revokeid')};if(v==='reset_all'){if(!confirm('Reset every persistent player balance to '+playMoney(args.amount)+' in play chips?'))return;args.reason=prompt('Reason for resetting every balance');if(!args.reason?.trim())return;}let out=await rpc('fc_manage',{cmd:v,target,args});if(v==='inspect'){by('inspected').innerHTML='<p>Database: '+(out.size/1048576).toFixed(1)+' MiB of 500 MB. '+(out.size>400000000?'Approaching limit.':'')+'</p><label>Outstanding invitations<select id="revokeid">'+(out.invites||[]).map(i=>'<option value="'+i.id+'">'+esc(i.expires)+' · '+i.chips+' chips</option>').join('')+'</select></label>'+btn('control','Revoke selected','revoke')+'<h3>Recent adjustments</h3>'+out.audit.map(a=>'<p>'+esc(a.display_name)+' · '+esc(a.mode)+' '+a.amount+' · '+esc(a.reason)+'</p>').join('');return}lastClub=0;tell('Saved')}
+ else if(cmd==='control'){const target=roomId||val('target')||null;const blackjackFee=val('blackjack-fee-percent'),rouletteFee=val('roulette-fee-percent');const args={body:val('announcement'),amount:Number(val('qty')),name:val('brand'),logo:val('logo'),blackjack:by('enablebj')?.checked,roulette:by('enabler')?.checked,session_win_cap:by('session-win-cap')?.checked,blackjack_fee:blackjackFee===undefined?undefined:blackjackFee!=='0',roulette_fee:rouletteFee===undefined?undefined:rouletteFee!=='0',blackjack_fee_percent:blackjackFee==='0'?undefined:blackjackFee,roulette_fee_percent:rouletteFee==='0'?undefined:rouletteFee,id:val('revokeid')};if(v==='reset_all'){if(!confirm('Reset every persistent player balance to '+playMoney(args.amount)+' in play chips?'))return;args.reason=prompt('Reason for resetting every balance');if(!args.reason?.trim())return;}let out=await rpc('fc_manage',{cmd:v,target,args});if(v==='inspect'){by('inspected').innerHTML='<p>Database: '+(out.size/1048576).toFixed(1)+' MiB of 500 MB. '+(out.size>400000000?'Approaching limit.':'')+'</p><label>Outstanding invitations<select id="revokeid">'+(out.invites||[]).map(i=>'<option value="'+i.id+'">'+esc(i.expires)+' · '+i.chips+' chips</option>').join('')+'</select></label>'+btn('control','Revoke selected','revoke')+'<h3>Recent adjustments</h3>'+out.audit.map(a=>'<p>'+esc(a.display_name)+' · '+esc(a.mode)+' '+a.amount+' · '+esc(a.reason)+'</p>').join('');return}lastClub=0;tell('Saved')}
  else if(cmd==='dictate'){const Speech=window.SpeechRecognition||window.webkitSpeechRecognition;if(!Speech){by('message').focus();tell('Tap the microphone on your keyboard to dictate.');return}const recognition=new Speech();recognition.continuous=false;recognition.onresult=e=>{if(by('message'))by('message').value=(by('message').value+' '+e.results[0][0].transcript).trim().slice(0,500)};recognition.onerror=()=>tell('Use the microphone on your keyboard to dictate.');recognition.start();return}
  else {if(cmd==='start'&&state.room?.game==='roulette')draft=[];await action(cmd);}
  await refresh();
@@ -714,8 +729,15 @@ async function loadBlackjackFeeTotals(){
   btn('reset-blackjack-fee-report','Reset fee reporting period','','secondary');
 }
 
-function management(){return '<details><summary>Club settings and usage</summary>'+input('brand','Club name','text',club.name)+input('logo','Logo URL','url',club.logo)+'<label><input id="enablebj" type="checkbox" '+(club.blackjack?'checked':'')+'> Blackjack enabled</label><label><input id="enabler" type="checkbox" '+(club.roulette?'checked':'')+'> Roulette enabled</label><label><input id="session-win-cap" type="checkbox" '+(club.session_win_cap?'checked':'')+'> Limit net winnings to $30 in play winnings per table visit</label><label><input id="blackjack-fee" type="checkbox" '+(club.blackjack_fee?'checked':'')+'> Charge a 3% blackjack fee on the final wager</label><label><input id="roulette-fee" type="checkbox" '+(club.roulette_fee?'checked':'')+'> Charge a 5% roulette fee on the total wager</label>'+btn('control','Save settings','settings')+
- '<h3>3% blackjack fees collected</h3><p>Play chips only. A reset starts a new reporting period for the club and every player.</p>'+
+function feeSetting(game,label,defaultPercent){
+ const percent=club[game+'_fee']?(club[game+'_fee_percent']??defaultPercent):0;
+ return '<label>'+label+' play-chip fee<select id="'+game+'-fee-percent">'+
+  [0,2,3,5].map(rate=>'<option value="'+rate+'" '+(rate===percent?'selected':'')+'>'+
+   (rate===0?'Off':rate+'%')+'</option>').join('')+'</select></label>';
+}
+
+function management(){return '<details><summary>Club settings and usage</summary>'+input('brand','Club name','text',club.name)+input('logo','Logo URL','url',club.logo)+'<label><input id="enablebj" type="checkbox" '+(club.blackjack?'checked':'')+'> Blackjack enabled</label><label><input id="enabler" type="checkbox" '+(club.roulette?'checked':'')+'> Roulette enabled</label><label><input id="session-win-cap" type="checkbox" '+(club.session_win_cap?'checked':'')+'> Limit net winnings to $30 in play winnings per table visit</label>'+feeSetting('blackjack','Blackjack',3)+feeSetting('roulette','Roulette',5)+btn('control','Save settings','settings')+
+ '<h3>Blackjack fees collected</h3><p>Play chips only. A reset starts a new reporting period for the club and every player.</p>'+
  btn('blackjack-fee-totals','Load fee totals','','secondary')+'<div id="blackjack-fee-totals" aria-live="polite"></div>'+
  btn('control','Usage, invitations and audit','inspect','secondary')+'<div id="inspected"></div><p><a href="https://supabase.com/dashboard/org/fwpfpbwkdwnlsdhubdbk/usage" target="_blank" rel="noopener">Supabase organization usage</a></p></details>'}
 function hostControls(){return '<details><summary>Host controls</summary><div class="row">'+['pause','resume','close'].map(v=>btn('control',v,v,'secondary')).join('')+'</div>'+input('announcement','Host announcement')+btn('control','Announce','announce')+'</details>'}
