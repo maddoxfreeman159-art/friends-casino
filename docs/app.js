@@ -571,6 +571,13 @@ app.addEventListener('click',async e=>{
  else if(cmd==='chip-activity'){await loadChipActivity(Number(v));return}
  else if(cmd==='member-profit-loss'){await loadMemberProfitLoss();return}
  else if(cmd==='blackjack-fee-totals'){await loadBlackjackFeeTotals();return}
+ else if(cmd==='reset-blackjack-fee-report'){
+  if(!confirm('Reset the club and player fee totals for the current period? Lifetime totals and chip balances are kept.'))return;
+  await rpc('fc_reset_blackjack_fee_report');
+  await loadBlackjackFeeTotals();
+  tell('Fee reporting period reset.');
+  return;
+ }
  else if(cmd==='adjust'){
   const reason=v==='reset'?prompt('Reason for resetting this balance'):null;
   if(v==='reset'&&!reason?.trim())return;
@@ -647,12 +654,23 @@ async function loadBlackjackFeeTotals(){
  const totals=await rpc('fc_blackjack_fee_totals');
  const container=by('blackjack-fee-totals');
  if(!container)return;
- container.innerHTML='<dl><dt>Last 7 days</dt><dd>'+playMoney(totals.last_seven_days)+
-  '</dd><dt>Total recorded</dt><dd>'+playMoney(totals.total)+'</dd></dl>';
+ const resetAt=totals.reset_at?new Date(totals.reset_at).toLocaleString():null;
+ const rows=totals.players.map(player=>'<tr><th scope="row">'+esc(player.name)+
+  (player.active?'':' <small>(inactive)</small>')+'</th><td>'+playMoney(player.since_reset)+
+  '</td><td>'+playMoney(player.total)+'</td></tr>').join('');
+ container.innerHTML='<dl><dt>Current period</dt><dd>'+playMoney(totals.since_reset)+
+  '</dd><dt>Last 7 days</dt><dd>'+playMoney(totals.last_seven_days)+
+  '</dd><dt>Lifetime recorded</dt><dd>'+playMoney(totals.total)+'</dd></dl>'+
+  (resetAt?'<p>Current period started '+esc(resetAt)+'.</p>':'')+
+  (totals.unattributed>0?'<p>'+playMoney(totals.unattributed)+' in older fees is included in the lifetime total. The player details have expired.</p>':'')+
+  (rows?'<div class="member-net-table"><table><thead><tr><th scope="col">Player</th>'+
+   '<th scope="col">Current period</th><th scope="col">Lifetime recorded</th></tr></thead><tbody>'+
+   rows+'</tbody></table></div>':'<p>No members to display.</p>')+
+  btn('reset-blackjack-fee-report','Reset fee reporting period','','secondary');
 }
 
 function management(){return '<details><summary>Club settings and usage</summary>'+input('brand','Club name','text',club.name)+input('logo','Logo URL','url',club.logo)+'<label><input id="enablebj" type="checkbox" '+(club.blackjack?'checked':'')+'> Blackjack enabled</label><label><input id="enabler" type="checkbox" '+(club.roulette?'checked':'')+'> Roulette enabled</label><label><input id="session-win-cap" type="checkbox" '+(club.session_win_cap?'checked':'')+'> Limit net winnings to $30 in play winnings per table visit</label><label><input id="blackjack-fee" type="checkbox" '+(club.blackjack_fee?'checked':'')+'> Charge a 3% blackjack fee on the final wager</label>'+btn('control','Save settings','settings')+
- '<h3>3% blackjack fees collected</h3><p>Play chips only. The total includes fees from retained round history and new fees as they are collected.</p>'+
+ '<h3>3% blackjack fees collected</h3><p>Play chips only. A reset starts a new reporting period for the club and every player.</p>'+
  btn('blackjack-fee-totals','Load fee totals','','secondary')+'<div id="blackjack-fee-totals" aria-live="polite"></div>'+
  btn('control','Usage, invitations and audit','inspect','secondary')+'<div id="inspected"></div><p><a href="https://supabase.com/dashboard/org/fwpfpbwkdwnlsdhubdbk/usage" target="_blank" rel="noopener">Supabase organization usage</a></p></details>'}
 function hostControls(){return '<details><summary>Host controls</summary><div class="row">'+['pause','resume','close'].map(v=>btn('control',v,v,'secondary')).join('')+'</div>'+input('announcement','Host announcement')+btn('control','Announce','announce')+'</details>'}
