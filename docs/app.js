@@ -101,7 +101,7 @@ function lobbyOverview(){
  return '<div class="lobby-welcome"><div><p>'+esc(state.name)+'</p><h1>The Clubhouse</h1></div><div class="lobby-balance"><small>PLAY BALANCE</small><strong>'+balance+'</strong></div></div>'+
   (installShortcutSeen||standaloneApp.matches||navigator.standalone?'':'<div id="home-screen-shortcut">'+
    btn('save-home-screen','<span aria-hidden="true">＋</span> Save to Home Screen','','secondary')+'</div>')+
-  '<div class="floor-title"><h2>Game tables</h2><span>'+online.length+' online</span></div><div class="salon-tables">'+(cards||'<p>No tables are open.</p>')+'</div>';
+  '<div class="floor-title"><h2>Game tables</h2><span>'+online.length+' online</span></div><div class="salon-tables">'+(cards+goldLobby()||'<p>No tables are open.</p>')+'</div>';
 }
 async function refresh(){
  if(refreshing){again=true;return}refreshing=true;
@@ -123,7 +123,14 @@ async function refresh(){
  if(state.inactive){app.innerHTML=entryScreen('Membership inactive','<p>Contact the club owner for access.</p>'+btn('logout','Sign out','','secondary'));return}
  if(!state.member){app.innerHTML=entryScreen('Claim your seat',input('name','Player name')+agreement+btn('claim','Accept and enter')+btn('logout','Sign out','','secondary'));return}
  if(!roomId&&state.seat){roomId=state.seat;again=true;return}
- if(Date.now()-lastClub>55000){await rpc('fc_heartbeat');club=await rpc('fc_club');lastClub=Date.now()}
+ if(Date.now()-lastClub>55000){await rpc('fc_heartbeat');[club,goldStatus]=await Promise.all([rpc('fc_club'),rpc('fc_gold_status')]);lastClub=Date.now()}
+ if(goldMode!==null){
+  if(!busy){
+   try{goldRound=await rpc('fc_gold_state',{p_preview:goldMode})}
+   catch(error){if(error.message!=='Room unavailable')throw error;goldMode=null;goldRound=null;}
+  }
+  render();return;
+ }
  if(seatingRoomId){await refreshSeating();return}
  if(state.room?.server_time)roomClockOffset=Date.parse(state.room.server_time)-Date.now();
  if(roomId)extras=await rpc('fc_extras',{rid:roomId});render();subscribe();
@@ -262,6 +269,7 @@ function comboOptions(us){let a=[];for(let n=1;n<=36;n++){if(n%3)a.push('split-'
 function admin(){return '<details><summary>Administrator dashboard</summary><div class="grid"><section><h2>Invite a friend</h2>'+input('initial','Starting play balance ($)','number',1000)+input('days','Expires in days','number',7)+btn('invite','Generate invitation')+'<p id="inviteOut"></p></section><section><h2>Create a table</h2>'+input('title','Table name')+'<select id="game"><option>blackjack</option><option>roulette</option></select>'+input('rounds','Tournament rounds (0 for casual)','number',0)+input('starting','Tournament starting balance ($)','number',1000)+input('capacity','Seats','number',15)+input('seconds','Blackjack decision time (seconds)','number',30)+input('min','Minimum play wager ($)','number',0.1)+input('max','Maximum play wager ($)','number',100)+input('decks','Decks','number',6)+'<label><input id="american" type="checkbox"> American roulette</label><label><input id="soft17" type="checkbox"> Dealer hits soft 17</label><label><input id="insurance" type="checkbox"> Offer insurance</label><label><input id="splitting" type="checkbox" checked> Allow splitting</label><label><input id="doubling" type="checkbox" checked> Allow doubling</label><label><input id="surrender" type="checkbox"> Allow surrender</label>'+btn('create','Create table')+'</section></div><section><h2>Players and chips</h2>'+btn('players','Load players')+'<div id="players"></div></section></details>'}
 function render(){
  document.querySelector('header strong').textContent='♠ '+(club.name||'Friends Casino');document.title=club.name||'Friends Casino';if(club.logo){let img=document.createElement('img');img.src=club.logo;img.alt='';img.width=34;document.querySelector('header strong').prepend(img)}
+ if(goldMode!==null&&goldRound){app.innerHTML=goldRender();return;}
  const r=state.room;
  if(r?.game==='roulette'&&r.phase!=='betting')draft=[];
  const canBuildBlackjackBet=r?.game==='blackjack'&&['betting','waiting','settled'].includes(r.phase);
@@ -271,7 +279,7 @@ function render(){
 
 
  const chatText=by('message')?.value,focus=document.activeElement?.id;
- if(!r){animateBlackjackDeal(null);app.innerHTML=lobbyOverview()+(state.chips>0?btn('cash-out','Cash out play chips','','secondary'):'')+(state.admin?admin()+roomVisibilityDashboard()+chipActivityDashboard()+memberProfitLossDashboard()+management():'')+rules()+'<details><summary>Personal history</summary>'+state.history.map(h=>'<p>'+esc(h.name)+' · Round '+h.round_no+' · '+playMoney(h.net)+' play money</p>').join('')+'</details><details><summary>Tournament wins</summary>'+state.leaders.map(l=>'<p>'+esc(l.display_name)+' · '+l.wins+'</p>').join('')+'</details>'+(signedInHandle?'<p>Your player sign-in ID <code>'+esc(signedInHandle)+'</code> '+btn('copy-signin-id','Copy sign-in ID','','secondary')+'</p>':'')+btn('logout','Sign out','','secondary');return}
+ if(!r){animateBlackjackDeal(null);app.innerHTML=lobbyOverview()+(state.chips>0?btn('cash-out','Cash out play chips','','secondary'):'')+(state.admin?admin()+roomVisibilityDashboard()+goldDashboard()+chipActivityDashboard()+memberProfitLossDashboard()+management():'')+rules()+'<details><summary>Personal history</summary>'+state.history.map(h=>'<p>'+esc(h.name)+' · Round '+h.round_no+' · '+playMoney(h.net)+' play money</p>').join('')+'</details><details><summary>Tournament wins</summary>'+state.leaders.map(l=>'<p>'+esc(l.display_name)+' · '+l.wins+'</p>').join('')+'</details>'+(signedInHandle?'<p>Your player sign-in ID <code>'+esc(signedInHandle)+'</code> '+btn('copy-signin-id','Copy sign-in ID','','secondary')+'</p>':'')+btn('logout','Sign out','','secondary');return}
  const mine=r.seats.find(s=>s.id===state.id),turn=r.turn===state.id;
  if(turn&&localStorage.fcSound==='yes'&&window.fcSoundTurn!==r.deadline){window.fcSoundTurn=r.deadline;try{const a=new AudioContext(),o=a.createOscillator(),g=a.createGain();g.gain.value=.05;o.connect(g);g.connect(a.destination);o.start();o.stop(a.currentTime+.12);o.onended=()=>a.close()}catch{}}
  app.innerHTML='<div class="row">'+btn('leave','← Lobby','','secondary')+'<small>'+esc(r.game.toUpperCase())+' · ROUND '+r.round+(r.config.rounds?' OF '+r.config.rounds:'')+'</small></div><h1>'+esc(r.name)+'</h1>'+(r.visible===false?'<p>This room is hidden from the lobby.</p>':'')+'<div class="game">' + (r.game==='blackjack'?grandRoom(r,mine,turn,insured):roulette(r)) + '<details id="chat" '+(chatOpen||innerWidth>700?'open':'')+'><summary>Table chat</summary><div class="chatlog">'+r.chat.filter(m=>Date.parse(m.sent)>Date.now()-3600000).map(m=>'<p data-exp="'+(Date.parse(m.sent)+3600000)+'"><strong>'+esc(m.display_name)+'</strong> <small>'+new Date(m.sent).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'})+'</small><br>'+esc(m.body)+' '+esc(extras.reactions?.[m.id]||'')+' '+['👍','♥','🎉'].map(x=>btn('react',x,m.id+'|'+x,'secondary')).join('')+'</p>').join('')+'</div><textarea id="message" maxlength="500" placeholder="Message your table"></textarea><div class="row">'+btn('dictate','🎙 Dictate','','secondary')+btn('send','Send')+'</div></details></div>'+rules()+(club.host?hostControls():'');
@@ -592,6 +600,7 @@ setInterval(timer,500);window.addEventListener('online',refresh);window.addEvent
 app.addEventListener('click',async e=>{
  const b=e.target.closest('button[data-cmd]');if(!b||busy)return;const cmd=b.dataset.cmd,v=b.dataset.value;busy=true;b.disabled=true;
  try{
+ if(cmd.startsWith('gold-')){await goldClick(cmd,v);return}
  if(cmd==='save-home-screen'){await saveToHomeScreen();return}
  if(cmd==='signin'){
   await signIn(val('login'),by('password').value);
@@ -689,7 +698,7 @@ app.addEventListener('click',async e=>{
  await refresh();
  }catch(err){tell(err.message||'Please reconnect and try again.')}finally{busy=false;b.disabled=false}
 });
-if(client){client.auth.onAuthStateChange(event=>{if(event==='SIGNED_OUT'){roomId=null;seatingRoomId=null;state=null;signedInHandle=null;animateBlackjackDeal(null);login()}});refresh()}else app.textContent='The sign-in service could not load. Reconnect and reload.';
+if(client){client.auth.onAuthStateChange(event=>{if(event==='SIGNED_OUT'){goldMode=null;goldRound=null;goldStatus={};lastClub=0;roomId=null;seatingRoomId=null;state=null;signedInHandle=null;animateBlackjackDeal(null);login()}});refresh()}else app.textContent='The sign-in service could not load. Reconnect and reload.';
 if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{});
 
 function chipActivityDashboard(){

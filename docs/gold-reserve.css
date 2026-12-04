@@ -1,0 +1,33 @@
+.gold-room-photo{background-image:url('./images/gold-reserve-room.webp');background-position:center 52%;background-size:cover}
+.gold-room{--gold:#f2cf80;position:relative;border:1px solid #a7803e;border-radius:1rem;overflow:hidden;padding:clamp(.65rem,3vw,2rem);background:linear-gradient(#080d12a0,#070c10da),url('./images/gold-reserve-room.webp') center/cover;color:#fff3d7;isolation:isolate}
+.gold-room-nav{display:flex;justify-content:space-between;align-items:center;gap:.5rem;font-size:.85rem}
+.gold-machine{width:min(100%,560px);margin:1rem auto 0;padding:clamp(.75rem,3vw,1.5rem);border:1px solid #b89555;border-radius:1.1rem;background:linear-gradient(165deg,#121c28f5,#102820f7 52%,#091610);box-shadow:0 20px 45px #000a,inset 0 0 0 3px #edd7a025;text-align:center}
+.gold-machine h1{margin:0;color:var(--gold);font-family:Georgia,serif;font-size:clamp(1.75rem,6vw,3.1rem);line-height:1.12;text-shadow:0 2px 7px #000}
+.gold-balance,.gold-cost{margin:.55rem 0;color:#e8ddc4}
+.gold-balance strong,.gold-cost strong{color:#fff4cd}
+.gold-tiers,.gold-wagers{display:grid;gap:.4rem;grid-template-columns:repeat(3,minmax(0,1fr))}
+.gold-tiers div{min-width:0;border:1px solid #937441;padding:.35rem .15rem;border-radius:.5rem;background:#2a221b}
+.gold-tiers span,.gold-tiers strong,.gold-status span{display:block}
+.gold-tiers span{font-variant:small-caps;letter-spacing:.05em;color:#f4d696}
+.gold-tiers strong{font-size:clamp(.82rem,3.6vw,1.3rem);color:#fff3c1}
+.gold-tiers div:last-child{background:linear-gradient(#4a300f,#2b2011);border-color:#dfab51}
+.gold-status{min-height:5.3rem;padding:.65rem 0;color:#e5dcc7}
+.gold-status h2{margin:0 0 .2rem;font-family:Georgia,serif;font-size:clamp(1.25rem,4vw,1.75rem);color:var(--gold)}
+.gold-status strong{display:block;color:#fff1bc}
+.gold-status span{font-size:.84rem}
+.gold-board{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:clamp(.15rem,1vw,.45rem);padding:clamp(.25rem,1.1vw,.65rem);border:2px solid #b88d45;background:#080d11;border-radius:.75rem;box-shadow:inset 0 1px 12px #000}
+.gold-cell{display:grid;place-items:center;aspect-ratio:1/1;min-width:0;border:1px solid #916f35;border-radius:.35rem;background:radial-gradient(ellipse at 50% 30%,#21413a,#0f1f21);color:#f9db86;overflow:hidden}
+.gold-symbol{font-size:clamp(1.1rem,6vw,2.7rem);text-shadow:0 2px 3px #000}
+.gold-payline{background:radial-gradient(ellipse at 50% 40%,#775016,#271a0a);border-color:#ffdb7b}
+.gold-empty{color:#9aba9d;font-size:1.5rem}
+.gold-coin span{display:grid;place-items:center;width:91%;aspect-ratio:1;border:2px solid #ffe398;border-radius:50%;background:radial-gradient(circle at 34% 25%,#fff0ab,#eeb944 50%,#9c6212);box-shadow:inset 0 0 0 2px #ae7619,0 0 .55rem #f3b23d75;color:#281706;font-size:clamp(.55rem,2.45vw,.99rem);font-weight:800;white-space:nowrap;font-variant-numeric:tabular-nums}
+.gold-wagers{grid-template-columns:repeat(4,minmax(0,1fr));margin-top:.8rem}
+.gold-wagers button{margin:0;padding:.5rem .15rem;min-width:0}
+.gold-wagers button[aria-pressed=true]{border-color:#f4d38a;background:#5a401a;color:#fff2cd}
+.gold-spin{width:100%;min-height:3rem;margin-top:.55rem;border:1px solid #ffd680;background:linear-gradient(#ffe4a0,#d7a43e);color:#261a0b;font-size:1.1rem;font-weight:800}
+.gold-rules{text-align:left;margin-bottom:0;background:#0a1819}
+.gold-spinning .gold-symbol,.gold-spinning .gold-empty{animation:gold-roll .2s linear infinite alternate}
+.gold-landed span{animation:gold-land .45s ease-out}
+@keyframes gold-roll{from{translate:0 -.16rem;filter:blur(1px);opacity:.52}to{translate:0 .16rem;filter:blur(2px);opacity:.88}}
+@keyframes gold-land{from{scale:.6;filter:brightness(1.7)}to{scale:1;filter:brightness(1)}}
+@media(prefers-reduced-motion:reduce){.gold-spinning .gold-symbol,.gold-spinning .gold-empty,.gold-landed span{animation:none}}
