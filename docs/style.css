@@ -120,59 +120,109 @@ body{background:#0c1715;color:#f5efe1}header{border-bottom-color:#79684466}heade
  overflow-wrap: anywhere;
 }
 
-body:has(.lobby-welcome) {
- --arcade-trim: linear-gradient(125deg, #ffbd5d, #ff518c 32%, #57bdff 65%, #9d77ff);
+body:has(.lobby-showcase) {
  background:
-  linear-gradient(180deg, #fd9257, #f65096 27%, #488dff 64%, #9251df) left top / 3px 100% no-repeat,
-  linear-gradient(180deg, #36b8ff, #a45af2 36%, #f64377 69%, #ffb34b) right top / 3px 100% no-repeat,
-  linear-gradient(90deg, #5942a1, #2a2262 10%, #15142d 24%, #15142d 76%, #471e4c 91%, #8f355f);
+  radial-gradient(ellipse at 0 15rem, #393068 0, transparent 48%),
+  radial-gradient(ellipse at 100% 27rem, #4e213f 0, transparent 44%),
+  #111322;
 }
-.lobby-welcome {
- min-height: clamp(220px, 38vw, 420px);
- border-color: transparent;
+body:has(.lobby-showcase) header {
+ padding-block: clamp(10px, 2.5vw, 18px);
+ border-color: #e2c58c33;
+}
+body:has(.lobby-showcase) header span { line-height: 1.3; text-align: right; }
+.lobby-showcase {
+ border: 1px solid transparent;
+ border-radius: 16px;
+ overflow: hidden;
  background:
-  linear-gradient(0deg, #080816f2, #08081638 42%, transparent 68%) padding-box,
-  url('./images/jackpot-arcade.webp') center 60% / cover padding-box,
-  var(--arcade-trim, #d48b43) border-box;
- box-shadow: 0 12px 30px #08091599, 0 0 18px #4166ff36;
+  linear-gradient(115deg, #1c1b30, #181b30 62%, #2b1b31) padding-box,
+  linear-gradient(120deg, #e5b76b, #b85489 38%, #6179c8 76%, #c2986d) border-box;
+ box-shadow: 0 10px 26px #08091580;
 }
-.lobby-welcome h1 {
- color: #fff2d7;
- text-shadow: 0 2px 14px #080816, 0 2px 4px #080816;
+.lobby-showcase .lobby-welcome {
+ display: flex;
+ align-items: flex-end;
+ min-height: clamp(180px, 36vw, 344px);
+ padding: clamp(15px, 3.5vw, 32px);
+ border: 0;
+ border-radius: 0;
+ background:
+  linear-gradient(0deg, #0a0a15ed, #0a0a1544 38%, transparent 70%),
+  url('./images/jackpot-arcade.webp') center 59% / cover;
 }
-.lobby-welcome p {
- color: #ffe3ac;
- text-shadow: 0 2px 4px #080816;
- overflow-wrap: anywhere;
+.lobby-showcase h1 {
+ color: #fff3dc;
+ font-size: clamp(30px, 7.5vw, 58px);
+ letter-spacing: -.025em;
+ text-shadow: 0 2px 10px #080816;
 }
-.lobby-balance {
- flex: none;
- border-color: #d38d4d;
- background: #151525ed;
- box-shadow: 0 0 14px #ff503139;
+.lobby-account {
+ display: flex;
+ align-items: center;
+ justify-content: space-between;
+ gap: 12px;
+ padding: 10px clamp(15px, 3.5vw, 32px);
+ border-top: 1px solid #ebd5a526;
 }
-.lobby-balance strong { font-size: clamp(1.2rem, 3.8vw, 1.75rem); }
-.floor-title h2 { color: #fff1d6; }
-.floor-title .online-count { background: #191e3a; border-color: #6973b6; color: #e9edff; }
+.lobby-account p { margin: 0; color: #fff0d6; font-weight: 600; overflow-wrap: anywhere; }
+.lobby-account .lobby-balance {
+ display: flex;
+ flex-wrap: wrap;
+ align-items: baseline;
+ justify-content: flex-end;
+ column-gap: 8px;
+ padding: 0;
+ background: none;
+ border: 0;
+ text-align: right;
+}
+.lobby-balance small { color: #d0bfa1; letter-spacing: 0; }
+.lobby-balance strong {
+ font: 650 clamp(1.05rem, 4.1vw, 1.35rem)/1.2 system-ui, sans-serif;
+ color: #ffdda0;
+ font-variant-numeric: tabular-nums;
+}
+.floor-title { gap: 10px; margin: 22px 0 12px; }
+.floor-title h2 { margin: 0; color: #fff1d6; font-size: clamp(24px, 6vw, 31px); }
+.floor-title .online-count {
+ padding-inline: 12px;
+ background: #202039;
+ border-color: #66608a;
+ color: #f0edfa;
+ border-radius: 999px;
+}
+.salon-tables { gap: 16px; margin-bottom: 20px; }
 .salon-tables .salon-table {
- --card-surface: linear-gradient(150deg, #242048, #12162a 70%);
- border-color: transparent;
- background: var(--card-surface) padding-box, var(--arcade-trim, #5a5eae) border-box;
- box-shadow: 0 7px 20px #07081677;
+ --room-accent: #7dcab0;
+ border-color: #c0aeb63d;
+ border-radius: 15px;
+ background: #191b2c;
+ box-shadow: 0 7px 18px #08091560;
 }
-.salon-tables .salon-table:has(.roulette-photo) {
- --card-surface: linear-gradient(150deg, #442237, #181625 70%);
-}
-.salon-tables .gold-lobby-card {
- --card-surface: linear-gradient(150deg, #493521, #1a1826 70%);
-}
+.salon-tables .salon-table:has(.roulette-photo) { --room-accent: #ee9da9; }
+.salon-tables .gold-lobby-card { --room-accent: #efc574; }
+.salon-tables .table-photo { height: clamp(125px, 34vw, 210px); }
+.salon-tables .blackjack-photo { background-position: center 8%; }
+.salon-tables .table-info { padding: 13px 16px 16px; border-top: 2px solid var(--room-accent); }
+.salon-tables .table-info small { color: var(--room-accent); }
+.salon-tables .table-info h3 { font-size: clamp(23px, 6vw, 29px); color: #fff3df; }
+.salon-tables .table-info p { color: #d9d4e0; }
 .salon-tables .table-info button {
- color: #261508;
- border-color: #ffce82;
- background: linear-gradient(180deg, #ffde9c, #e1a654);
+ min-height: 44px;
+ margin: 0;
+ color: #2a180a;
+ border-color: #f1c984;
+ background: linear-gradient(180deg, #ffdf9e, #e5ab58);
+}
+.lobby-utilities > details,
+.lobby-utilities > button.secondary {
+ background: #1d2033;
+ border-color: #6a617b;
+ color: #eee9f4;
 }
 @media (max-width: 420px) {
- .lobby-welcome { gap: 8px; padding: 14px; }
- .lobby-welcome h1 { font-size: clamp(24px, 7vw, 32px); }
- .lobby-balance { padding: 7px 9px; }
+ body:has(.lobby-showcase) header strong { font-size: 20px; line-height: 1.2; }
+ body:has(.lobby-showcase) header span { font-size: 11px; }
+ .lobby-showcase .lobby-welcome { background-position: center 56%; }
 }
