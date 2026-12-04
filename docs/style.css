@@ -226,3 +226,81 @@ body:has(.lobby-showcase) header span { line-height: 1.3; text-align: right; }
  body:has(.lobby-showcase) header span { font-size: 11px; }
  .lobby-showcase .lobby-welcome { background-position: center 56%; }
 }
+
+body:has(.emerald-room:not(.seating-preview)) {
+ background:
+  radial-gradient(ellipse at 0 19rem, #34265c 0, transparent 42%),
+  radial-gradient(ellipse at 100% 29rem, #492239 0, transparent 41%),
+  #101622;
+}
+body:has(.emerald-room:not(.seating-preview)) header {
+ border-color: #bb92665e;
+}
+.emerald-room:not(.seating-preview) {
+ border-color: #c5a169;
+ box-shadow: 0 14px 36px #070a14a6, 0 0 18px #b36aad2b;
+}
+.emerald-room:not(.seating-preview) .emerald-table {
+ background:
+  radial-gradient(ellipse at 50% 53%, #198268 0, #105847 44%, transparent 75%),
+  linear-gradient(125deg, #38254b, #151f38 49%, #54243d);
+ border-radius: 11px 11px 0 0;
+}
+.emerald-room:not(.seating-preview) .emerald-controls {
+ background:
+  linear-gradient(90deg, #9978c9, #e0ae60 47%, #b86d94) top / 100% 1px no-repeat,
+  linear-gradient(135deg, #25203b, #162432 56%, #23233b);
+ border-top: 0;
+}
+.emerald-room .emerald-status strong { color: #ffe5ae; }
+.emerald-room .emerald-seat-label { background: #161d2aef; border-color: #c9b0859e; }
+.emerald-room .emerald-you .emerald-seat-label { background: #302541; border-color: #e8bd72; }
+.emerald-room .blackjack-hand-total { background: #242037; border-color: #b7a0cd; }
+.emerald-room .grand-buttons button[data-cmd="bet"]:not(:disabled),
+.emerald-room .grand-buttons button[data-cmd="hit"] {
+ background: linear-gradient(#ffe2a4, #e5aa58);
+ border-color: #f1c981;
+ color: #241a10;
+}
+.emerald-room .grand-buttons button[data-cmd="blackjack-min"],
+.emerald-room .grand-buttons button[data-cmd="stand"] {
+ background: linear-gradient(#294966, #23354e);
+ border-color: #8396c6;
+ color: #f6eeff;
+}
+@media (max-width: 650px) {
+ body:has(.emerald-room:not(.seating-preview)) header {
+  padding: 9px 12px;
+ }
+ body:has(.emerald-room:not(.seating-preview)) header strong { font-size: 20px; line-height: 1.15; }
+ body:has(.emerald-room:not(.seating-preview)) header span { font-size: 11px; line-height: 1.25; text-align: right; }
+ #app:has(.emerald-room:not(.seating-preview)) { padding: 9px 8px 16px; }
+ #app:has(.emerald-room:not(.seating-preview)) > .row:first-child { margin: 0 4px; gap: 8px; }
+ #app:has(.emerald-room:not(.seating-preview)) > .row:first-child button { min-height: 44px; margin: 0; }
+ #app:has(.emerald-room:not(.seating-preview)) > h1 {
+  margin: 3px 4px 8px;
+  font-size: clamp(24px, 6.8vw, 35px);
+  line-height: 1.14;
+ }
+ .emerald-room:not(.seating-preview) .emerald-table { aspect-ratio: 1.045; }
+ .emerald-room:not(.seating-preview) .emerald-dealer-cards { top: 37%; }
+ .emerald-room:not(.seating-preview) .emerald-felt-type { top: 52%; }
+ .emerald-room:not(.seating-preview) .emerald-position-0,
+ .emerald-room:not(.seating-preview) .emerald-position-4 { --seat-y: 69%; }
+ .emerald-room:not(.seating-preview) .emerald-position-1,
+ .emerald-room:not(.seating-preview) .emerald-position-3 { --seat-y: 82%; }
+ .emerald-room:not(.seating-preview) .emerald-position-2 { --seat-y: 96%; }
+ .emerald-room:not(.seating-preview) .emerald-dealer-cards .card {
+  width: clamp(20px, 6cqw, 32px);
+  height: clamp(29px, 8cqw, 44px);
+  font-size: clamp(10px, 3cqw, 17px);
+ }
+ .emerald-room:not(.seating-preview) .emerald-you .card {
+  width: clamp(27px, 7.7cqw, 38px);
+  height: clamp(38px, 10.3cqw, 52px);
+ }
+ .emerald-room .emerald-controls { padding-inline: 10px; }
+ .emerald-room .grand-buttons { gap: 5px; }
+ .emerald-room .grand-buttons button { min-height: 44px; margin-block: 0; }
+ .emerald-room .grand-buttons .denomination-tray { gap: 3px; margin-bottom: 4px; }
+}
