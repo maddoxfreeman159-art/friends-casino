@@ -91,6 +91,13 @@ async function saveToHomeScreen(){
  by('home-screen-dialog').showModal();
 }
 
+function renderOnlineMembers(){
+ const online=club.online||[];
+ by('online-member-list').innerHTML=online.length?
+  '<ul>'+online.map(member=>'<li>'+esc(member.name)+'</li>').join('')+'</ul>':
+  '<p>No members are online right now.</p>';
+}
+
 function lobbyOverview(){
  const online=club.online||[], tables=state.tables.filter(t=>(t.visible??(club[t.game]!==false))&&t.status!=='finished');
  const balance=playMoney(state.chips);
@@ -101,12 +108,12 @@ function lobbyOverview(){
  return '<div class="lobby-welcome"><div><p>'+esc(state.name)+'</p><h1>The Clubhouse</h1></div><div class="lobby-balance"><small>PLAY BALANCE</small><strong>'+balance+'</strong></div></div>'+
   (installShortcutSeen||standaloneApp.matches||navigator.standalone?'':'<div id="home-screen-shortcut">'+
    btn('save-home-screen','<span aria-hidden="true">＋</span> Save to Home Screen','','secondary')+'</div>')+
-  '<div class="floor-title"><h2>Game tables</h2><span>'+online.length+' online</span></div><div class="salon-tables">'+(cards+goldLobby()||'<p>No tables are open.</p>')+'</div>';
+  '<div class="floor-title"><h2>Game tables</h2><button type="button" class="secondary online-count" data-cmd="online-members" aria-haspopup="dialog" aria-controls="online-dialog">'+online.length+' online</button></div><div class="salon-tables">'+(cards+goldLobby()||'<p>No tables are open.</p>')+'</div>';
 }
 async function refresh(){
  if(refreshing){again=true;return}refreshing=true;
  try{
- const {data:{session}}=await client.auth.getSession();if(!session){signedInHandle=null;login();return}
+ const {data:{session}}=await client.auth.getSession();if(!session){by('online-dialog').close();signedInHandle=null;login();return}
  const email=session.user?.email?.toLowerCase();
  signedInHandle=email?.endsWith(guestEmailSuffix)?email.slice(0,-guestEmailSuffix.length):null;
  if(signedInHandle)localStorage.fcHandle=signedInHandle;
@@ -120,10 +127,16 @@ async function refresh(){
   roomId=null;draft=[];seatingRoomId=null;state.room=null;
   tell('Your seat was released. Choose an open seat to rejoin.');
  }
+ if(!state.member)by('online-dialog').close();
  if(state.inactive){app.innerHTML=entryScreen('Membership inactive','<p>Contact the club owner for access.</p>'+btn('logout','Sign out','','secondary'));return}
  if(!state.member){app.innerHTML=entryScreen('Claim your seat',input('name','Player name')+agreement+btn('claim','Accept and enter')+btn('logout','Sign out','','secondary'));return}
  if(!roomId&&state.seat){roomId=state.seat;again=true;return}
- if(Date.now()-lastClub>55000){await rpc('fc_heartbeat');[club,goldStatus]=await Promise.all([rpc('fc_club'),rpc('fc_gold_status')]);lastClub=Date.now()}
+ if(Date.now()-lastClub>55000){
+  await rpc('fc_heartbeat');
+  [club,goldStatus]=await Promise.all([rpc('fc_club'),rpc('fc_gold_status')]);
+  lastClub=Date.now();
+  if(by('online-dialog').open)renderOnlineMembers();
+ }
  if(goldMode!==null){
   if(!busy){
    try{goldRound=await rpc('fc_gold_state',{p_preview:goldMode})}
@@ -601,6 +614,11 @@ app.addEventListener('click',async e=>{
  const b=e.target.closest('button[data-cmd]');if(!b||busy)return;const cmd=b.dataset.cmd,v=b.dataset.value;busy=true;b.disabled=true;
  try{
  if(cmd.startsWith('gold-')){await goldClick(cmd,v);return}
+ if(cmd==='online-members'){
+  renderOnlineMembers();
+  by('online-dialog').showModal();
+  return;
+ }
  if(cmd==='save-home-screen'){await saveToHomeScreen();return}
  if(cmd==='signin'){
   await signIn(val('login'),by('password').value);
@@ -698,7 +716,7 @@ app.addEventListener('click',async e=>{
  await refresh();
  }catch(err){tell(err.message||'Please reconnect and try again.')}finally{busy=false;b.disabled=false}
 });
-if(client){client.auth.onAuthStateChange(event=>{if(event==='SIGNED_OUT'){goldMode=null;goldRound=null;goldStatus={};lastClub=0;roomId=null;seatingRoomId=null;state=null;signedInHandle=null;animateBlackjackDeal(null);login()}});refresh()}else app.textContent='The sign-in service could not load. Reconnect and reload.';
+if(client){client.auth.onAuthStateChange(event=>{if(event==='SIGNED_OUT'){by('online-dialog').close();by('online-member-list').replaceChildren();club={};goldMode=null;goldRound=null;goldStatus={};lastClub=0;roomId=null;seatingRoomId=null;state=null;signedInHandle=null;animateBlackjackDeal(null);login()}});refresh()}else app.textContent='The sign-in service could not load. Reconnect and reload.';
 if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{});
 
 function chipActivityDashboard(){

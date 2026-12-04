@@ -75,7 +75,7 @@ body{background:#0c1715;color:#f5efe1}header{border-bottom-color:#79684466}heade
 .emerald-wager::before{content:'';width:11px;height:11px;border:2px dashed #ffedc4;border-radius:100%;background:#a26e39;box-shadow:0 1px 0 #362414;flex:none}
 
 #home-screen-shortcut { margin: .75rem 0; }
-#home-screen-dialog {
+#home-screen-dialog, #online-dialog {
  width: min(28rem, calc(100% - 2rem));
  padding: 1.5rem;
  border: 1px solid #796844;
@@ -83,8 +83,8 @@ body{background:#0c1715;color:#f5efe1}header{border-bottom-color:#79684466}heade
  background: #152521;
  color: #f5efe1;
 }
-#home-screen-dialog::backdrop { background: rgb(0 0 0 / 70%); }
-#home-screen-dialog h2 { margin: .75rem 0 .5rem; }
+#home-screen-dialog::backdrop, #online-dialog::backdrop { background: rgb(0 0 0 / 70%); }
+#home-screen-dialog h2, #online-dialog h2 { margin: .75rem 0 .5rem; }
 
 .blackjack-hand-total {
  display: inline-block;
@@ -97,4 +97,25 @@ body{background:#0c1715;color:#f5efe1}header{border-bottom-color:#79684466}heade
  font-size: .7rem;
  font-weight: 700;
  white-space: nowrap;
+}
+
+.online-count { min-height: 44px; margin: 0; white-space: nowrap; }
+.online-count::before, #online-member-list li::before {
+ content: '';
+ display: inline-block;
+ width: .5rem;
+ height: .5rem;
+ margin-inline-end: .55rem;
+ border-radius: 50%;
+ background: #a0e7a9;
+ flex: none;
+}
+#online-member-list { max-height: 45vh; overflow: auto; margin: .5rem 0 1rem; }
+#online-member-list ul { list-style: none; padding: 0; margin: 0; }
+#online-member-list li {
+ display: flex;
+ align-items: center;
+ padding: .6rem 0;
+ border-bottom: 1px solid #79684466;
+ overflow-wrap: anywhere;
 }
