@@ -121,15 +121,19 @@ body{background:#0c1715;color:#f5efe1}header{border-bottom-color:#79684466}heade
 }
 
 body:has(.lobby-welcome) {
- background: radial-gradient(ellipse at 0 24rem, #151e4d, transparent 42rem),
-  radial-gradient(ellipse at 100% 17rem, #41152a, transparent 38rem), #0b0d19;
+ --arcade-trim: linear-gradient(125deg, #ffbd5d, #ff518c 32%, #57bdff 65%, #9d77ff);
+ background:
+  linear-gradient(180deg, #fd9257, #f65096 27%, #488dff 64%, #9251df) left top / 3px 100% no-repeat,
+  linear-gradient(180deg, #36b8ff, #a45af2 36%, #f64377 69%, #ffb34b) right top / 3px 100% no-repeat,
+  linear-gradient(90deg, #5942a1, #2a2262 10%, #15142d 24%, #15142d 76%, #471e4c 91%, #8f355f);
 }
 .lobby-welcome {
  min-height: clamp(220px, 38vw, 420px);
- border-color: #d48b43;
+ border-color: transparent;
  background:
-  linear-gradient(0deg, #080816f2, #08081638 42%, transparent 68%),
-  url('./images/jackpot-arcade.webp') center 60% / cover;
+  linear-gradient(0deg, #080816f2, #08081638 42%, transparent 68%) padding-box,
+  url('./images/jackpot-arcade.webp') center 60% / cover padding-box,
+  var(--arcade-trim, #d48b43) border-box;
  box-shadow: 0 12px 30px #08091599, 0 0 18px #4166ff36;
 }
 .lobby-welcome h1 {
@@ -151,17 +155,16 @@ body:has(.lobby-welcome) {
 .floor-title h2 { color: #fff1d6; }
 .floor-title .online-count { background: #191e3a; border-color: #6973b6; color: #e9edff; }
 .salon-tables .salon-table {
- border-color: #5a5eae;
- background: linear-gradient(150deg, #242048, #12162a 70%);
+ --card-surface: linear-gradient(150deg, #242048, #12162a 70%);
+ border-color: transparent;
+ background: var(--card-surface) padding-box, var(--arcade-trim, #5a5eae) border-box;
  box-shadow: 0 7px 20px #07081677;
 }
 .salon-tables .salon-table:has(.roulette-photo) {
- border-color: #a85161;
- background: linear-gradient(150deg, #442237, #181625 70%);
+ --card-surface: linear-gradient(150deg, #442237, #181625 70%);
 }
 .salon-tables .gold-lobby-card {
- border-color: #b58549;
- background: linear-gradient(150deg, #493521, #1a1826 70%);
+ --card-surface: linear-gradient(150deg, #493521, #1a1826 70%);
 }
 .salon-tables .table-info button {
  color: #261508;
