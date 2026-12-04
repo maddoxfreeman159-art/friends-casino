@@ -1,0 +1,27 @@
+.showdown-photo{background:url('./images/jackpot-arcade.webp') center 65%/cover}
+.salon-tables .showdown-lobby{--room-accent:#a8bcff}
+.showdown-lobby .table-info button+button{margin-top:8px}
+.showdown-room{padding:clamp(.65rem,3vw,1.4rem);border:1px solid #9b78bd;border-radius:16px;background:linear-gradient(#101122a8,#111323ed),url('./images/jackpot-arcade.webp') center/cover;color:#fff4de}
+.showdown-nav{display:flex;align-items:center;justify-content:space-between;gap:.6rem}
+.showdown-nav span,.showdown-note{color:#e0cce5;font-size:.85rem}
+.showdown-table{max-width:720px;margin:.65rem auto 0;padding:clamp(.7rem,3vw,1.5rem);border:1px solid #d7b47b;border-radius:15px;background:radial-gradient(ellipse at 50% 0,#22544f,#122a30 58%,#18213b);box-shadow:0 8px 30px #0b0b1aa0}
+.showdown-table h1{margin:0 0 .8rem;text-align:center;color:#ffe4ac;font-size:clamp(1.5rem,6vw,2.7rem)}
+.showdown-meters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.55rem}
+.showdown-meters div{padding:.45rem;text-align:center;border:1px solid #9987b6;background:#191b2e;border-radius:.6rem}
+.showdown-meters small{display:block;color:#dfd6ef}
+.showdown-meters strong{font-size:1.25rem;color:#ffe3a4;font-variant-numeric:tabular-nums}
+.showdown-status{text-align:center;color:#fff1cc;font-weight:650;margin:.8rem 0}
+.showdown-seats{display:grid;gap:.45rem;list-style:none;margin:0;padding:0}
+.showdown-seat{display:flex;align-items:center;justify-content:space-between;gap:.55rem;min-height:3.15rem;padding:.4rem .55rem;border:1px solid #72677e;border-radius:.6rem;background:#182436}
+.showdown-seat strong,.showdown-seat small{display:block;overflow-wrap:anywhere}
+.showdown-seat small,.showdown-empty span{color:#d1c7e0;font-size:.78rem}
+.showdown-empty{background:#172438a0;color:#c2c9d7}
+.showdown-you{border-color:#85b9ff;background:#26314c}
+.showdown-winner{border-color:#f1be65;background:#3e2c42}
+.showdown-hand{display:flex;flex-wrap:wrap;justify-content:flex-end;align-items:center;gap:2px}
+.showdown-hand .card{width:26px;height:35px;margin:0;font-size:12px;transform:none}
+.showdown-hand .card.back{background:repeating-linear-gradient(45deg,#283359,#283359 3px,#34476f 3px,#34476f 6px);border:1px solid #8896c3}
+.showdown-actions{display:flex;justify-content:center;gap:.4rem;flex-wrap:wrap;margin-top:.6rem}
+.showdown-actions button{min-height:44px}
+.showdown-note{text-align:center;margin:.4rem 0 0}
+.showdown-room details{max-width:720px;margin:.8rem auto 0;background:#191b2e}
