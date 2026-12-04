@@ -25,3 +25,11 @@
 .showdown-actions button{min-height:44px}
 .showdown-note{text-align:center;margin:.4rem 0 0}
 .showdown-room details{max-width:720px;margin:.8rem auto 0;background:#191b2e}
+
+.poker-community{margin-top:.65rem;text-align:center}
+.poker-community .showdown-hand{justify-content:center;margin-top:.2rem}
+.poker-card-choice{min-height:44px;margin:0;padding:2px;background:transparent;border:1px solid transparent}
+.poker-card-choice[aria-pressed=true]{background:#873a63;border-color:#f4a8cf}
+.poker-room .showdown-seat{flex-wrap:wrap}
+.poker-room .showdown-actions label{margin:0;width:auto}
+.poker-room #poker-clock{white-space:nowrap;color:#f1cc8b}
