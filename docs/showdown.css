@@ -111,3 +111,8 @@
 .poker-fresh-deal .poker-own-seat .showdown-hand{animation:poker-card-slide .4s ease-out both}
 @keyframes poker-card-slide{from{translate:0 -65px;opacity:0}to{translate:0;opacity:1}}
 @media(prefers-reduced-motion:reduce){.poker-fresh-deal .poker-own-seat .showdown-hand{animation:none}}
+
+.blackjack-showdown-room .poker-spot .showdown-hand{flex-wrap:wrap}
+.blackjack-showdown-room .poker-spot:not(.poker-own-seat) .blackjack-hand-total{
+ font-size:clamp(.55rem,2cqw,.7rem);
+}

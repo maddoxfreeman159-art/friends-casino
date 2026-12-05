@@ -3,12 +3,13 @@ let showdownMode=null;
 let showdownRound=null;
 let showdownClockOffset=0;
 let showdownPolling=false;
+let showdownFreshDeal=false;
 
 function showdownLobby(){
  if(!showdownStatus.live&&!showdownStatus.preview&&!showdownStatus.resume)return '';
  const buttons=(showdownStatus.live||showdownStatus.resume?btn('showdown-open',showdownStatus.resume?'View your match':'Enter Showdown'):'')+
   (showdownStatus.preview?btn('showdown-open','Test Showdown','preview','secondary'):'');
- return '<article class="salon-table showdown-lobby"><div class="table-photo showdown-photo"></div><div class="table-info">'+
+ return '<article class="salon-table showdown-lobby"><div class="table-photo copper-lobby-photo"></div><div class="table-info">'+
   '<small>PLAYER VS PLAYER</small><h3>Blackjack Showdown</h3><p>'+
   playMoney(showdownStatus.buy_in/100)+' buy-in · 4–5 seats</p>'+buttons+'</div></article>';
 }
@@ -32,16 +33,20 @@ function showdownRender(){
  const playing=r.phase==='playing';
  const reveal=r.phase==='reveal';
  const seats=Array.from({length:5},(_,i)=>{
-  const seat=r.seats.find(s=>s.seat===i+1);
-  if(!seat)return '<li class="showdown-seat showdown-empty"><span>Seat '+(i+1)+'</span><strong>Open</strong></li>';
+  const seatNo=(i+(mine?.seat||1)-1)%5+1;
+  const spot='poker-spot poker-spot-'+i;
+  const seat=r.seats.find(s=>s.seat===seatNo);
+  if(!seat)return '<li class="'+spot+' poker-empty">Seat '+seatNo+' · Open</li>';
   const hand=seat.cards?.length?seat.cards.map(card).join('')+blackjackHandTotal(seat.cards,'sd-'+seat.seat):
    playing&&seat.contender?Array.from({length:seat.count},()=>'<span class="card back" aria-label="Face-down card"></span>').join(''):'';
   const label=waiting?'Ready':seat.seat===r.winner?'Winner':
    reveal?r.finalists.includes(seat.seat)?'Advances':'Spectating':
    r.phase==='settled'?seat.contender?'Match complete':'Spectated':
    !seat.contender?'Spectating':seat.done?'Locked in':'Playing';
-  return '<li class="showdown-seat'+(seat.mine?' showdown-you':'')+(seat.seat===r.winner?' showdown-winner':'')+'">'+
-   '<div><strong>'+esc(seat.name)+(seat.mine?' · You':'')+'</strong><small>'+label+'</small></div>'+
+  return '<li class="'+spot+(seat.mine?' poker-own-seat':'')+
+   (playing&&seat.contender&&!seat.done?' poker-active-seat':'')+
+   (seat.seat===r.winner?' poker-winner-seat':'')+'">'+
+   '<div class="poker-nameplate"><strong>'+esc(seat.name)+(seat.mine?' · You':'')+'</strong><small>'+label+'</small></div>'+
    (hand?'<div class="showdown-hand">'+hand+'</div>':'')+'</li>';
  }).join('');
  const clock='<strong id="showdown-clock"></strong>';
@@ -65,13 +70,15 @@ function showdownRender(){
   if(mine&&(showdownMode||r.live))actions=btn('showdown-act','Set up next match','next');
  }
  const amount=waiting?playMoney(r.entry):playMoney(r.pot);
- return '<section class="showdown-room"><div class="showdown-nav">'+btn('showdown-exit','← Lobby','','secondary')+
+ return '<section class="showdown-room poker-room blackjack-showdown-room"><div class="showdown-nav">'+btn('showdown-exit','← Lobby','','secondary')+
   '<span>'+(showdownMode?'Private practice':'Play chips only')+'</span></div>'+
   '<div class="showdown-table"><h1>Blackjack Showdown</h1>'+
   '<div class="showdown-meters"><div><small>'+(waiting?'Buy-in':'Pot')+'</small><strong>'+amount+'</strong></div>'+
   '<div><small>'+(showdownMode?'Test balance':'Play balance')+'</small><strong>'+playMoney(r.balance)+'</strong></div></div>'+
   '<p class="showdown-status" role="status">'+message+'</p>'+
-  '<ol class="showdown-seats" aria-label="Player seats">'+seats+'</ol>'+
+  '<div class="poker-felt'+(showdownFreshDeal?' poker-fresh-deal':'')+'">'+
+  '<img class="poker-dealer-art" src="./images/copper-poker-room.webp" alt="Dealer across the burgundy table">'+
+  '<ol class="poker-table-seats" aria-label="Player seats">'+seats+'</ol></div>'+
   '<div class="showdown-actions">'+actions+'</div>'+
   (waiting&&r.fee_percent?'<p class="showdown-note">'+r.fee_percent+'% fee comes out of the pot.</p>':
    r.phase==='settled'&&r.fee?'<p class="showdown-note">'+playMoney(r.fee)+' fee deducted from the pot.</p>':'')+
@@ -82,8 +89,11 @@ function showdownRender(){
 function setShowdownRound(next){
  showdownClockOffset=Date.parse(next.server_time)-Date.now();
  const changed=!showdownRound||showdownRound.revision!==next.revision;
+ showdownFreshDeal=next.phase==='playing'&&
+  (next.hand!==showdownRound?.hand||next.match!==showdownRound?.match);
  showdownRound=next;
  if(changed)render();
+ showdownFreshDeal=false;
  updateShowdownClock();
 }
 
