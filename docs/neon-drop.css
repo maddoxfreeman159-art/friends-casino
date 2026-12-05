@@ -10,6 +10,7 @@
 .drop-meters small{display:block;color:#c9c9e7;font-size:.7rem}
 .drop-meters strong{color:#fff0ac;font-variant-numeric:tabular-nums}
 .drop-status{text-align:center;margin:.45rem 0;color:#fbedff;font-weight:700;min-height:1.5rem}
+.drop-countdown{margin:0;text-align:center;font-weight:700;font-variant-numeric:tabular-nums;color:#92e7ff}
 .drop-board{position:relative;isolation:isolate;overflow:hidden;height:clamp(380px,66svh,680px);border:1px solid #706ad0;border-radius:.55rem .55rem 0 0;background:radial-gradient(ellipse at top,#26336722,#060e2b80),url('./images/neon-drop-cabinet.webp') center/cover;box-shadow:inset 0 0 26px #4f60df45}
 .drop-peg,.neon-puck{position:absolute;left:var(--x,50%);top:var(--y,3%);transform:translate(-50%,-50%);border-radius:50%}
 .drop-peg{width:8px;height:8px;background:radial-gradient(circle at 30% 25%,#f4fcff,#91b5e8 41%,#3b5685 72%);box-shadow:0 0 5px #7dc1ff9a}
@@ -19,7 +20,7 @@
 .drop-slots li{min-width:0;text-align:center;padding:.3rem 1px;border:1px solid #606491;border-top:2px solid var(--slot-color);color:var(--slot-color);font-size:clamp(.52rem,1.6vw,.75rem);font-weight:750}
 .drop-slots li span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .drop-slots .drop-hit{background:#fff0a2;color:#11152b;border-color:#fffbbd;box-shadow:0 0 14px #fff58b;position:relative;z-index:2}
-.drop-actions{display:flex;flex-wrap:wrap;gap:.4rem;align-items:end;justify-content:center;margin-top:.4rem}
+.drop-actions{display:flex;flex-wrap:wrap;gap:.4rem;align-items:end;justify-content:center;margin:.45rem 0 .6rem}
 .drop-actions label{width:auto;margin:0}
 .drop-actions button{min-height:44px;margin:0}
 .drop-actions button:not(.secondary){color:#11162a;border-color:#b7edff;background:linear-gradient(#c8faff,#7bd4ff)}
@@ -27,3 +28,4 @@
 .drop-roster{display:flex;flex-wrap:wrap;gap:.3rem;padding:0;margin:0;list-style:none}
 .drop-roster li{font-size:.78rem;padding:.13rem .5rem;border:1px solid var(--slot-color);border-radius:999px;color:var(--slot-color);overflow-wrap:anywhere}
 @media(max-width:480px){#app:has(.neon-drop-room){padding-inline:8px}}
+.drop-actions #drop-start:disabled{opacity:.62;cursor:default}
