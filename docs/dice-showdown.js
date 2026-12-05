@@ -1,7 +1,6 @@
 let diceRound=null;
 let diceReading=false;
 let diceOffset=0;
-const diceDuration=6000;
 const diceSpots=[[],[5],[1,9],[1,5,9],[1,3,7,9],[1,3,5,7,9],[1,3,4,6,7,9]];
 const diceAngles=[[],[0,0],[-90,0],[0,-90],[0,90],[90,0],[0,180]];
 
@@ -23,15 +22,18 @@ function diceCube(value,index,rolling){
 function diceRender(){
  const r=diceRound, waiting=r.phase==='waiting',rolling=r.phase==='rolling',tie=r.phase==='tiebreak';
  const mine=r.seats.some(s=>s.mine), winner=r.seats.find(s=>s.seat===r.winner);
+ const rollers=rolling?r.seats.filter(seat=>seat.competing):[];
  const status=winner?esc(winner.name)+' wins '+playMoney(r.pot/100):tie?'Tie for the lead · Reroll in <time id="dice-clock"></time>':
   rolling?(r.round>1?'Tiebreaker in play':'Dice in play'):r.seats.length<2?'Waiting for two players':r.seats.length+' players ready';
  const lanes=r.seats.map(seat=>{
   const activeRoll=rolling&&seat.competing;
   const hasRoll=seat.one!=null&&seat.two!=null;
-  return '<li class="dice-lane'+(winner?.seat===seat.seat||tie&&seat.competing?' dice-leader':'')+'">'+
+  const rollIndex=rollers.indexOf(seat);
+  return '<li class="dice-lane'+(winner?.seat===seat.seat||tie&&seat.competing?' dice-leader':'')+
+   '"'+(activeRoll?' data-roll-index="'+rollIndex+'" data-roll-state="waiting"':'')+'>'+
    '<strong>'+esc(seat.name)+(seat.mine?' · You':'')+'</strong>'+
    (hasRoll?'<div class="dice-pair">'+diceCube(seat.one,0,activeRoll)+diceCube(seat.two,1,activeRoll)+'</div>':'')+
-   '<span>'+(activeRoll?'Rolling…':hasRoll?seat.one+seat.two: 'Ready')+
+   '<span'+(activeRoll?' class="dice-roll-result"':'')+'>'+(activeRoll?'Waiting to roll':hasRoll?seat.one+seat.two:'Ready')+
    (r.round>1&&!seat.competing?' · Out of tiebreaker':'')+'</span></li>';
  }).join('');
  let actions='';
@@ -48,10 +50,10 @@ function diceRender(){
   '<div class="dice-meters"><div><small>Buy-in</small><strong>'+playMoney(r.entry/100)+'</strong></div>'+
   '<div><small>Pot</small><strong>'+playMoney((waiting?r.entry*r.seats.length:r.pot)/100)+'</strong></div>'+
   '<div><small>Test balance</small><strong>'+playMoney(r.balance/100)+'</strong></div></div>'+
-  '<p class="dice-status" aria-live="polite">'+status+'</p>'+
+  '<p class="dice-status" id="dice-roll-status" aria-live="polite">'+status+'</p>'+
   '<div class="dice-felt" aria-label="Neon dice table"><ol class="dice-lanes">'+lanes+'</ol></div>'+
   '<div class="dice-actions">'+actions+'</div><details><summary>How to play</summary>'+
-  '<p>Choose the listed buy-in and join the table. Each player rolls two dice. The highest total wins the full pot. Tied leaders roll again for the original pot until there is one winner.</p></details></section>';
+  '<p>Choose the listed buy-in and join the table. Each player rolls two dice in turn. The highest total wins the full pot. Tied leaders roll again for the original pot until there is one winner.</p></details></section>';
 }
 
 function diceFrames(value,index,railOffset=-46){
@@ -65,26 +67,53 @@ function diceFrames(value,index,railOffset=-46){
   {transform:'translate3d(0,0,0) rotateX('+(x+1080)+'deg) rotateY('+(y+720)+'deg)',offset:1}
  ];
 }
+function diceTimeline(round,now=Date.now()+diceOffset){
+ const rollers=round.seats.filter(seat=>seat.competing);
+ const duration=Date.parse(round.ends_at)-Date.parse(round.began_at);
+ const elapsed=Math.max(0,Math.min(duration,now-Date.parse(round.began_at)));
+ const perPlayer=duration/Math.max(1,rollers.length);
+ return {rollers,duration,elapsed,perPlayer,active:Math.min(rollers.length,Math.floor(elapsed/perPlayer))};
+}
 function animateDice(){
  const r=diceRound;
  if(r.phase!=='rolling')return;
- if(matchMedia('(prefers-reduced-motion: reduce)').matches){
-  document.querySelectorAll('[aria-label="Rolling die"] .dice-cube').forEach(cube=>cube.style.visibility='hidden');
-  return;
- }
- const elapsed=Math.max(0,Math.min(diceDuration,Date.now()+diceOffset-Date.parse(r.began_at)));
+ const timeline=diceTimeline(r);
+ const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+ document.querySelector('.dice-room')?.classList.toggle('dice-reduced-motion',reduced);
+ if(reduced)return;
  const rail=document.querySelector('.dice-felt')?.getBoundingClientRect();
- const cubes=[...document.querySelectorAll('[aria-label="Rolling die"] .dice-cube')];
- cubes.forEach((cube,i)=>{
-  const railOffset=rail?Math.min(-20,rail.top+rail.height*.18-cube.parentElement.getBoundingClientRect().top):-46;
-  const a=cube.animate(diceFrames(Number(cube.dataset.die),Number(cube.dataset.dieIndex),railOffset),{duration:diceDuration,fill:'forwards'});
-  a.currentTime=elapsed;
-  if(i===0)a.onfinish=()=>{if(diceRound?.rev===r.rev)pollDice();};
- });
+ for(const lane of document.querySelectorAll('[data-roll-index]')){
+  const index=Number(lane.dataset.rollIndex);
+  lane.querySelectorAll('.dice-cube').forEach((cube,die)=>{
+   const railOffset=rail?Math.min(-20,rail.top+rail.height*.18-cube.parentElement.getBoundingClientRect().top):-46;
+   const motion=cube.animate(diceFrames(Number(cube.dataset.die),Number(cube.dataset.dieIndex),railOffset),{
+    delay:index*timeline.perPlayer,duration:timeline.perPlayer,fill:'both'
+   });
+   motion.currentTime=timeline.elapsed;
+   if(index===timeline.rollers.length-1&&die===0)motion.onfinish=()=>{if(diceRound?.rev===r.rev)pollDice();};
+  });
+ }
 }
 function updateDiceClock(){
  const clock=by('dice-clock');
  if(clock&&diceRound?.ends_at)clock.textContent=Math.max(0,Math.ceil((Date.parse(diceRound.ends_at)-Date.now()-diceOffset)/1000))+'s';
+ if(diceRound?.phase!=='rolling')return;
+ const {rollers,active}=diceTimeline(diceRound);
+ const current=rollers[active];
+ const status=by('dice-roll-status');
+ const message=current?(current.mine?'You’re rolling':current.name+' is rolling')+' · '+(active+1)+' of '+rollers.length:'Rolls complete';
+ if(status&&status.textContent!==message)status.textContent=message;
+ for(const lane of document.querySelectorAll('[data-roll-index]')){
+  const index=Number(lane.dataset.rollIndex);
+  const state=index<active?'complete':index===active?'rolling':'waiting';
+  if(lane.dataset.rollState===state)continue;
+  lane.dataset.rollState=state;
+  lane.querySelector('.dice-roll-result').textContent=state==='complete'?rollers[index].one+rollers[index].two:
+   state==='rolling'?'Rolling…':'Waiting to roll';
+  if(state==='complete')lane.querySelectorAll('.dice-piece').forEach((piece,die)=>{
+   piece.setAttribute('aria-label','Die showing '+(die===0?rollers[index].one:rollers[index].two));
+  });
+ }
 }
 function setDiceRound(next){
  const changed=!diceRound||next.rev!==diceRound.rev||

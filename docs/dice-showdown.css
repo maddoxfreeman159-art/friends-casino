@@ -31,3 +31,9 @@
 .dice-actions button{min-height:44px;margin:0}
 .dice-actions button:not(.secondary){color:#21172d;border-color:#f2c58a;background:linear-gradient(#ffe5af,#dcb3e9)}
 @media(max-width:480px){#app:has(.dice-room){padding-inline:8px}}
+.dice-lane[data-roll-state="rolling"]{
+ border-color:#9ce9ff;box-shadow:0 0 13px #7bcaff75;background:#1e2445e8;
+}
+.dice-lane[data-roll-state="waiting"] .dice-pair,
+.dice-reduced-motion .dice-lane[data-roll-state="rolling"] .dice-pair{visibility:hidden}
+.dice-lane[data-roll-state="complete"] .dice-roll-result{color:#ffe3ae;font-weight:700}
