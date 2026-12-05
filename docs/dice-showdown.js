@@ -1,6 +1,8 @@
 let diceRound=null;
 let diceReading=false;
 let diceOffset=0;
+let diceShot=null;
+let diceFinalRoll=null;
 const diceSpots=[[],[5],[1,9],[1,5,9],[1,3,7,9],[1,3,5,7,9],[1,3,4,6,7,9]];
 const diceAngles=[[],[0,0],[-90,0],[0,-90],[0,90],[90,0],[0,180]];
 
@@ -11,12 +13,12 @@ function diceLobby(){
   '<p>2–8 players · Highest roll takes the pot</p>'+btn('dice-open','Test Dice Showdown')+'</div></article>';
 }
 
-function diceCube(value,index,rolling){
+function diceCube(value,rolling){
  const [x,y]=diceAngles[value];
  const frames=diceSpots.slice(1).map((spots,i)=>'<span class="dice-face dice-face-'+(i+1)+'">'+
   spots.map(spot=>'<i style="grid-area:'+Math.ceil(spot/3)+' / '+((spot-1)%3+1)+'"></i>').join('')+'</span>').join('');
  return '<div class="dice-piece" role="img" aria-label="'+(rolling?'Rolling die':'Die showing '+value)+'">'+
-  '<div class="dice-cube" aria-hidden="true" data-die="'+value+'" data-die-index="'+index+'" style="--rx:'+x+'deg;--ry:'+y+'deg">'+frames+'</div></div>';
+  '<div class="dice-cube" aria-hidden="true" style="--rx:'+x+'deg;--ry:'+y+'deg">'+frames+'</div></div>';
 }
 
 function diceRender(){
@@ -32,14 +34,14 @@ function diceRender(){
   return '<li class="dice-lane'+(winner?.seat===seat.seat||tie&&seat.competing?' dice-leader':'')+
    '"'+(activeRoll?' data-roll-index="'+rollIndex+'" data-roll-state="waiting"':'')+'>'+
    '<strong>'+esc(seat.name)+(seat.mine?' · You':'')+'</strong>'+
-   (hasRoll?'<div class="dice-pair">'+diceCube(seat.one,0,activeRoll)+diceCube(seat.two,1,activeRoll)+'</div>':'')+
+   (hasRoll?'<div class="dice-pair">'+diceCube(seat.one,activeRoll)+diceCube(seat.two,activeRoll)+'</div>':'')+
    '<span'+(activeRoll?' class="dice-roll-result"':'')+'>'+(activeRoll?'Waiting to roll':hasRoll?seat.one+seat.two:'Ready')+
    (r.round>1&&!seat.competing?' · Out of tiebreaker':'')+'</span></li>';
  }).join('');
  let actions='';
  if(waiting){
   actions=mine?btn('dice-action','Leave seat','leave','secondary')+
-   (r.seats.length>=2?btn('dice-action','Roll the dice','start'):''):
+   (r.seats.length>=2?btn('dice-action','Start rolls','start'):''):
    btn('dice-action','Join · '+playMoney(r.entry/100),'join');
   if(showdownStatus.owner)actions+='<label>Buy-in<select id="dice-entry">'+[50,100,200,500].map(n=>'<option value="'+n+'" '+
    (n===r.entry?'selected':'')+'>'+playMoney(n/100)+'</option>').join('')+'</select></label>'+
@@ -51,61 +53,127 @@ function diceRender(){
   '<div><small>Pot</small><strong>'+playMoney((waiting?r.entry*r.seats.length:r.pot)/100)+'</strong></div>'+
   '<div><small>Test balance</small><strong>'+playMoney(r.balance/100)+'</strong></div></div>'+
   '<p class="dice-status" id="dice-roll-status" aria-live="polite">'+status+'</p>'+
-  '<div class="dice-felt" aria-label="Neon dice table"><ol class="dice-lanes">'+lanes+'</ol></div>'+
+  '<div class="dice-felt"><div class="dice-camera"><div class="dice-track"></div></div>'+
+  '<div class="dice-hand-layer" aria-hidden="true"></div></div><ol class="dice-lanes" aria-label="Player rolls">'+lanes+'</ol>'+
   '<div class="dice-actions">'+actions+'</div><details><summary>How to play</summary>'+
-  '<p>Choose the listed buy-in and join the table. Each player rolls two dice in turn. The highest total wins the full pot. Tied leaders roll again for the original pot until there is one winner.</p></details></section>';
+  '<p>Choose the listed buy-in and join the table. The host shoots first when seated. Each player rolls two dice in turn. The highest total wins the full pot. Tied leaders roll again for the original pot until there is one winner.</p></details></section>';
 }
 
-function diceFrames(value,index,railOffset=-46){
- const [x,y]=diceAngles[value], side=index===0?-1:1;
+// The camera, hand, and both dice share the server's turn clock.
+function diceThrowFrames(index){
+ const side=index===0?-1:1;
+ const points=[
+  [0,side*5-14,88,1.12,'ease-out'],
+  [.13,side*7-11,76,1.08,'ease-in-out'],
+  [.34,side*10-2,54,.83,'ease-in'],
+  [.50,side*13,41,.68,'ease-out'],
+  [.63,side*16,54,.78,'ease-in'],
+  [.73,side*15,49,.74,'ease-out'],
+  [.84,side*14,53,.80,'ease-out'],
+  [1,side*14,53,.80]
+ ];
+ return points.map(([offset,x,y,scale,easing])=>({
+  offset,left:(50+x)+'%',top:y+'%',transform:'translate(-50%,-50%) scale('+scale+')',
+  easing
+ }));
+}
+function diceTumbleFrames(value,index){
+ const [x,y]=diceAngles[value],side=index===0?-1:1;
  return [
-  {transform:'translate3d('+side*22+'px,34px,22px) rotateX(20deg) rotateY(35deg)',offset:0},
-  {transform:'translate3d('+side*6+'px,'+railOffset+'px,16px) rotateX(520deg) rotateY('+side*350+'deg)',offset:.24,easing:'ease-out'},
-  {transform:'translate3d('+side*15+'px,'+Math.round(railOffset*.42)+'px,6px) rotateX(750deg) rotateY('+side*570+'deg)',offset:.43},
-  {transform:'translate3d('+side*6+'px,10px,10px) rotateX(940deg) rotateY('+side*688+'deg)',offset:.60},
-  {transform:'translate3d('+side*2+'px,-4px,1px) rotateX('+(x+1080)+'deg) rotateY('+(y+720)+'deg)',offset:.85,easing:'ease-out'},
-  {transform:'translate3d(0,0,0) rotateX('+(x+1080)+'deg) rotateY('+(y+720)+'deg)',offset:1}
+  {offset:0,transform:'rotateX(36deg) rotateY(22deg)'},
+  {offset:.50,transform:'rotateX(702deg) rotateY('+side*510+'deg)'},
+  {offset:.73,transform:'rotateX(1080deg) rotateY('+side*700+'deg)'},
+  {offset:.84,transform:'rotateX('+(x+1080)+'deg) rotateY('+(y+side*720)+'deg)'},
+  {offset:1,transform:'rotateX('+(x+1080)+'deg) rotateY('+(y+side*720)+'deg)'}
  ];
 }
 function diceTimeline(round,now=Date.now()+diceOffset){
  const rollers=round.seats.filter(seat=>seat.competing);
- const duration=Date.parse(round.ends_at)-Date.parse(round.began_at);
- const elapsed=Math.max(0,Math.min(duration,now-Date.parse(round.began_at)));
+ const start=Date.parse(round.began_at);
+ const duration=Date.parse(round.ends_at)-start;
+ const elapsed=Math.max(0,Math.min(duration,now-start));
  const perPlayer=duration/Math.max(1,rollers.length);
- return {rollers,duration,elapsed,perPlayer,active:Math.min(rollers.length,Math.floor(elapsed/perPlayer))};
+ return {rollers,elapsed,perPlayer,starting:now<start,active:elapsed>=duration?rollers.length:Math.floor(elapsed/perPlayer)};
 }
 function animateDice(){
- const r=diceRound;
- if(r.phase!=='rolling')return;
- const timeline=diceTimeline(r);
+ diceShot=null; // The room DOM has just been rendered.
+}
+
+function showDiceShot(timeline){
+ const camera=document.querySelector('.dice-camera');
+ const track=camera?.querySelector('.dice-track');
+ if(!track)return;
+ const hand=document.querySelector('.dice-hand-layer');
  const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
- document.querySelector('.dice-room')?.classList.toggle('dice-reduced-motion',reduced);
- if(reduced)return;
- const rail=document.querySelector('.dice-felt')?.getBoundingClientRect();
- for(const lane of document.querySelectorAll('[data-roll-index]')){
-  const index=Number(lane.dataset.rollIndex);
-  lane.querySelectorAll('.dice-cube').forEach((cube,die)=>{
-   const railOffset=rail?Math.min(-20,rail.top+rail.height*.18-cube.parentElement.getBoundingClientRect().top):-46;
-   const motion=cube.animate(diceFrames(Number(cube.dataset.die),Number(cube.dataset.dieIndex),railOffset),{
-    delay:index*timeline.perPlayer,duration:timeline.perPlayer,fill:'both'
-   });
-   motion.currentTime=timeline.elapsed;
-   if(index===timeline.rollers.length-1&&die===0)motion.onfinish=()=>{if(diceRound?.rev===r.rev)pollDice();};
-  });
+ document.querySelector('.dice-room').classList.toggle('dice-reduced-motion',reduced);
+ const current=timeline&&!timeline.starting?timeline.rollers[timeline.active]:null;
+ const finished=timeline&&!timeline.starting?timeline.rollers.at(-1):null;
+ const roll=current||(timeline?finished:diceFinalRoll);
+ const key=roll?[diceRound.rev,roll.seat,Boolean(current),reduced].join(':'):'empty';
+ const elapsed=current?timeline.elapsed-timeline.active*timeline.perPlayer:0;
+ if(diceShot?.key===key){
+  for(const motion of diceShot.motions){
+   if(Math.abs(motion.currentTime-elapsed)>220)motion.currentTime=elapsed;
+  }
+  return;
  }
+ diceShot?.motions.forEach(motion=>motion.cancel());
+ const motions=[];
+ diceShot={key,motions};
+ track.replaceChildren();
+ hand.classList.remove('dice-hand-active');
+ camera.classList.toggle('dice-camera-settled',Boolean(roll&&!current));
+ if(!roll||(reduced&&current))return;
+
+ const moving=Boolean(current);
+ const animate=(element,frames)=>{
+  const motion=element.animate(frames,{duration:timeline.perPlayer,fill:'both'});
+  motion.currentTime=elapsed;
+  motions.push(motion);
+ };
+ [roll.one,roll.two].forEach((value,index)=>{
+  const die=document.createElement('div');
+  die.className='dice-flight';
+  die.classList.toggle('dice-flight-right',index===1);
+  die.innerHTML=diceCube(value,moving);
+  track.append(die);
+  if(moving){
+   animate(die,diceThrowFrames(index));
+   animate(die.querySelector('.dice-cube'),diceTumbleFrames(value,index));
+  }
+ });
+ if(!moving)return;
+ hand.classList.add('dice-hand-active');
+ animate(hand,[
+  {offset:0,opacity:0,transform:'translate(-26%,25%) rotate(-10deg)'},
+  {offset:.07,opacity:1,transform:'translate(-6%,7%) rotate(-5deg)'},
+  {offset:.15,opacity:1,transform:'translate(12%,-10%) rotate(5deg)'},
+  {offset:.27,opacity:.7,transform:'translate(4%,14%) rotate(2deg)'},
+  {offset:.39,opacity:0,transform:'translate(-24%,35%) rotate(-8deg)'},
+  {offset:1,opacity:0,transform:'translate(-24%,35%) rotate(-8deg)'}
+ ]);
+ animate(camera,[
+  {offset:0,transform:'scale(1)'},
+  {offset:.13,transform:'scale(1)',easing:'ease-in-out'},
+  {offset:.70,transform:'scale(1.32)'},
+  {offset:1,transform:'scale(1.32)'}
+ ]);
 }
 function updateDiceClock(){
  const clock=by('dice-clock');
  if(clock&&diceRound?.ends_at)clock.textContent=Math.max(0,Math.ceil((Date.parse(diceRound.ends_at)-Date.now()-diceOffset)/1000))+'s';
- if(diceRound?.phase!=='rolling')return;
- const {rollers,active}=diceTimeline(diceRound);
+ if(!diceRound)return;
+ const timeline=diceRound.phase==='rolling'?diceTimeline(diceRound):null;
+ showDiceShot(timeline);
+ if(!timeline)return;
+ const {rollers,active,starting}=timeline;
  const current=rollers[active];
  const status=by('dice-roll-status');
- const message=current?(current.mine?'You’re rolling':current.name+' is rolling')+' · '+(active+1)+' of '+rollers.length:'Rolls complete';
+ const message=current?(starting?(current.mine?'You roll first':current.name+' rolls first'):(current.mine?'You’re rolling':current.name+' is rolling'))+' · '+(active+1)+' of '+rollers.length:'Rolls complete';
  if(status&&status.textContent!==message)status.textContent=message;
  for(const lane of document.querySelectorAll('[data-roll-index]')){
   const index=Number(lane.dataset.rollIndex);
-  const state=index<active?'complete':index===active?'rolling':'waiting';
+  const state=index<active?'complete':index===active&&!starting?'rolling':'waiting';
   if(lane.dataset.rollState===state)continue;
   lane.dataset.rollState=state;
   lane.querySelector('.dice-roll-result').textContent=state==='complete'?rollers[index].one+rollers[index].two:
@@ -118,6 +186,12 @@ function updateDiceClock(){
 function setDiceRound(next){
  const changed=!diceRound||next.rev!==diceRound.rev||
   next.seats.map(s=>s.seat).join()!==diceRound.seats.map(s=>s.seat).join();
+ if(next.phase==='waiting')diceFinalRoll=null;
+ if(diceRound?.phase==='rolling'&&['settled','tiebreak'].includes(next.phase)){
+  diceFinalRoll=diceRound.seats.filter(seat=>seat.competing).at(-1);
+ }else if(next.phase==='settled'&&!diceFinalRoll){
+  diceFinalRoll=next.seats.find(seat=>seat.competing&&seat.one!=null&&seat.two!=null&&seat.seat===next.winner);
+ }
  diceOffset=Date.parse(next.server_time)-Date.now();
  diceRound=next;
  if(changed)render();
@@ -135,10 +209,10 @@ async function pollDice(){
  }finally{diceReading=false;}
 }
 setInterval(pollDice,1800);
-setInterval(updateDiceClock,300);
+setInterval(updateDiceClock,100);
 
 async function diceClick(command,value){
- if(command==='dice-open'){setDiceRound(await rpc('fc_dice_state'));return;}
+ if(command==='dice-open'){diceFinalRoll=null;setDiceRound(await rpc('fc_dice_state'));return;}
  const r=diceRound;
  if(command==='dice-exit'){
   if(r.phase==='waiting'&&r.seats.some(seat=>seat.mine))await rpc('fc_dice_action',{p_cmd:'leave',p_rev:r.rev});
