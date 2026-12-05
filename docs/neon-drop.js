@@ -9,7 +9,7 @@ const dropMoney=cents=>playMoney(cents/100);
 function dropLobby(){
  if(!pokerPreview)return '';
  return '<article class="salon-table neon-drop-lobby"><div class="table-photo neon-drop-photo"></div>'+
-  '<div class="table-info"><small>PRIVATE PRACTICE</small><h3>Neon Drop</h3><p>2–8 players · One winner takes the pot</p>'+
+  '<div class="table-info"><small>PRIVATE PRACTICE</small><h3>Neon Drop</h3><p>1–8 players in practice · Winner takes the pot</p>'+
   btn('drop-open','Test Neon Drop')+'</div></article>';
 }
 
@@ -33,14 +33,14 @@ function dropRender(){
  let actions='';
  if(waiting){
   actions=mine?btn('drop-action','Leave seat','leave','secondary')+
-   (seats.length>=2?btn('drop-action','Drop the puck','start'):''):
+   btn('drop-action','Drop the puck','start'):
    btn('drop-action','Join · '+dropMoney(r.entry),'join');
   if(showdownStatus.owner)actions+='<label>Buy-in<select id="drop-entry">'+[50,100,200,500].map(n=>'<option value="'+n+'" '+
    (n===r.entry?'selected':'')+'>'+dropMoney(n)+'</option>').join('')+'</select></label>'+
    btn('drop-action','Save buy-in','entry','secondary');
  }else if(winner&&mine)actions=btn('drop-action','Set up next drop','next');
  const message=winner?esc(winner.name)+' wins '+dropMoney(r.pot):
-  dropping?'Puck in play':seats.length<2?'Waiting for at least two players':seats.length+' players ready';
+  dropping?'Puck in play':seats.length===0?'Take a seat to begin':seats.length===1?'Solo test · Your buy-in returns when the puck lands':seats.length+' players ready';
  const people=seats.map((seat,i)=>'<li style="--slot-color:'+dropColors[i]+'">'+esc(seat.name)+(seat.mine?' · You':'')+'</li>').join('');
  const chance=seats.length>1?'<span> · '+new Intl.NumberFormat('en-US',{maximumFractionDigits:2}).format(100/seats.length)+'% each</span>':'';
  return '<section class="neon-drop-room"><div class="neon-drop-nav">'+btn('drop-exit','← Lobby','','secondary')+
@@ -56,7 +56,7 @@ function dropRender(){
   '<div class="drop-actions">'+actions+'</div></div>'+
   '<p class="drop-seated">'+seats.length+' of 8 seated'+chance+'</p>'+
   (people?'<ul class="drop-roster" aria-label="Seated players">'+people+'</ul>':'')+
-  '<details><summary>How to play</summary><p>Join for the listed buy-in. Everyone has the same chance. The server picks a landing slot, then everyone watches the same nine-second drop. The player named in that slot wins the full pot.</p></details></section>';
+  '<details><summary>How to play</summary><p>Join for the listed buy-in. Everyone has the same chance. The server picks a landing slot, then everyone watches the same nine-second drop. The player named in that slot wins the full pot. In solo practice, all eight slots are yours and you get your buy-in back.</p></details></section>';
 }
 
 function dropFrames(landing,count,seed){
