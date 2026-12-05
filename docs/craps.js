@@ -38,7 +38,10 @@ function crapsRender(){
   '<div class="dice-hand-layer" aria-hidden="true"></div></div>':bettingBoard;
  let controls='';
  if(!mine)controls+=btn('craps-action','Join table','join');
- else if(!rolling)controls+=btn('craps-action','Leave seat','leave','secondary');
+ else if(!rolling){
+  if(r.phase==='open')controls+=btn('craps-action','Take the dice','take');
+  controls+=btn('craps-action','Leave seat','leave','secondary');
+ }
  if(r.owner&&canPick&&r.seats.length){
   controls+='<label>Shooter<select id="craps-picker">'+r.seats.filter(seat=>seat.eligible).map(seat=>
    '<option value="'+seat.seat+'"'+(seat.seat===r.shooter?' selected':'')+'>'+esc(seat.name)+'</option>').join('')+
@@ -67,7 +70,7 @@ function crapsRender(){
   '<div class="dice-meters craps-meters"><div><small>Point</small><strong>'+(r.point||'OFF')+
   '</strong></div><div><small>On the table</small><strong>'+crapsMoney(staked)+'</strong></div>'+
   '<div><small>Test balance</small><strong>'+crapsMoney(r.balance)+'</strong></div></div>'+
-  '<p class="craps-status" id="craps-status">'+(shooter?esc(shooter.name)+' · Shooter':'Waiting for the host to pick a shooter')+'</p>'+
+  '<p class="craps-status" id="craps-status">'+(shooter?esc(shooter.name)+' · Shooter':(mine?'Dice are open · Take the dice to start':'Join the table to take the dice'))+'</p>'+
   '<p class="craps-clock" id="craps-clock" aria-live="off"></p>'+
   (roster?'<ul class="craps-roster" aria-label="Seated players">'+roster+'</ul>':'')+
   (controls?'<div class="craps-actions">'+controls+'</div>':'')+view+last+chips+settings+
@@ -191,6 +194,7 @@ async function crapsClick(command,value){
  }
  const next=await rpc('fc_craps_action',payload);
  setCrapsRound(next);
+ if(value==='take'&&next.phase==='open')tell('The table updated. Tap Take the dice again.');
  if(payload.p_cmd==='bet'&&(next.bets[payload.p_kind]||0)!==(r.bets[payload.p_kind]||0)+payload.p_value){
   tell(next.phase==='betting'?'The table updated. Tap a chip again.':'Betting closed before your chip was placed.');
  }
