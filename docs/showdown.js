@@ -3,7 +3,6 @@ let showdownMode=null;
 let showdownRound=null;
 let showdownClockOffset=0;
 let showdownPolling=false;
-let showdownFreshDeal=false;
 
 function showdownLobby(){
  if(!showdownStatus.live&&!showdownStatus.preview&&!showdownStatus.resume)return '';
@@ -37,7 +36,7 @@ function showdownRender(){
   const spot='poker-spot poker-spot-'+i;
   const seat=r.seats.find(s=>s.seat===seatNo);
   if(!seat)return '<li class="'+spot+' poker-empty">Seat '+seatNo+' · Open</li>';
-  const hand=seat.cards?.length?seat.cards.map(card).join('')+blackjackHandTotal(seat.cards,'sd-'+seat.seat):
+  const hand=seat.cards?.length?seat.cards.map((value,index)=>seat.mine?copperCard(value,'own-'+index):card(value)).join('')+blackjackHandTotal(seat.cards,'sd-'+seat.seat):
    playing&&seat.contender?Array.from({length:seat.count},()=>'<span class="card back" aria-label="Face-down card"></span>').join(''):'';
   const label=waiting?'Ready':seat.seat===r.winner?'Winner':
    reveal?r.finalists.includes(seat.seat)?'Advances':'Spectating':
@@ -76,8 +75,8 @@ function showdownRender(){
   '<div class="showdown-meters"><div><small>'+(waiting?'Buy-in':'Pot')+'</small><strong>'+amount+'</strong></div>'+
   '<div><small>'+(showdownMode?'Test balance':'Play balance')+'</small><strong>'+playMoney(r.balance)+'</strong></div></div>'+
   '<p class="showdown-status" role="status">'+message+'</p>'+
-  '<div class="poker-felt'+(showdownFreshDeal?' poker-fresh-deal':'')+'">'+
-  '<img class="poker-dealer-art" src="./images/copper-poker-room.webp" alt="Dealer across the burgundy table">'+
+  '<div class="poker-felt">'+
+  '<img class="poker-dealer-art" src="./images/copper-dealer-room.webp" alt="Dealer across the burgundy table">'+
   '<ol class="poker-table-seats" aria-label="Player seats">'+seats+'</ol></div>'+
   '<div class="showdown-actions">'+actions+'</div>'+
   (waiting&&r.fee_percent?'<p class="showdown-note">'+r.fee_percent+'% fee comes out of the pot.</p>':
@@ -89,11 +88,9 @@ function showdownRender(){
 function setShowdownRound(next){
  showdownClockOffset=Date.parse(next.server_time)-Date.now();
  const changed=!showdownRound||showdownRound.revision!==next.revision;
- showdownFreshDeal=next.phase==='playing'&&
-  (next.hand!==showdownRound?.hand||next.match!==showdownRound?.match);
+ if(changed)queueCopperDeal(showdownRound,next,'showdown');
  showdownRound=next;
  if(changed)render();
- showdownFreshDeal=false;
  updateShowdownClock();
 }
 

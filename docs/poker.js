@@ -2,7 +2,6 @@ let pokerPreview=false;
 let pokerRound=null;
 let pokerDrawMask=0;
 let pokerReading=false;
-let pokerFreshDeal=false;
 const pokerTitle={holdem:'Texas Hold’em Showdown',draw:'Five-Card Draw'};
 const pokerHands=['High card','One pair','Two pair','Three of a kind','Straight','Flush','Full house','Four of a kind','Straight flush'];
 const pokerMoney=cents=>playMoney(cents/100);
@@ -35,7 +34,7 @@ function pokerRender(){
   if(!seat)return '<li class="'+spot+' poker-empty">Seat '+seatNo+' · Open</li>';
   const canSelect=seat.mine&&myTurn&&draw;
   const cards=seat.cards?.length?seat.cards.map((value,index)=>canSelect?
-   '<button type="button" class="poker-card-choice" data-cmd="poker-card" data-value="'+index+'" aria-label="Toggle card '+(index+1)+' for replacement" aria-pressed="'+Boolean(pokerDrawMask&(1<<index))+'">'+card(value)+'</button>':card(value)).join(''):
+   '<button type="button" class="poker-card-choice" data-cmd="poker-card" data-value="'+index+'" aria-label="Toggle card '+(index+1)+' for replacement" aria-pressed="'+Boolean(pokerDrawMask&(1<<index))+'">'+copperCard(value,'own-'+index)+'</button>':seat.mine?copperCard(value,'own-'+index):card(value)).join(''):
    playing&&!seat.folded?Array.from({length:seat.count},()=>'<span class="card back" aria-label="Face-down card"></span>').join(''):'';
   const detail=waiting?'Ready':seat.folded?'Folded':!draw?'Stack '+seat.stack+(playing&&seat.bet?' · Bet '+seat.bet:''):'';
   const prize=seat.award?(draw?pokerMoney(seat.award):seat.award+' table chips'):'';
@@ -70,10 +69,10 @@ function pokerRender(){
   '<div class="showdown-meters"><div><small>'+(waiting?'Buy-in':draw?'Pot':'Tournament prize')+'</small><strong>'+
   pokerMoney(waiting?r.entry:r.prize)+'</strong></div><div><small>Test balance</small><strong>'+pokerMoney(r.balance)+'</strong></div></div>'+
   '<p class="showdown-status" aria-live="polite">'+status+'</p>'+
-  '<div class="poker-felt'+(pokerFreshDeal?' poker-fresh-deal':'')+'">'+
-  '<img class="poker-dealer-art" src="./images/copper-poker-room.webp" alt="Dealer across the burgundy poker table">'+
+  '<div class="poker-felt">'+
+  '<img class="poker-dealer-art" src="./images/copper-dealer-room.webp" alt="Dealer across the burgundy poker table">'+
   (!draw&&!waiting?'<div class="poker-community"><small>'+['Preflop','Flop','Turn','River'][r.street]+' · Pot '+r.pot+
-   '</small><div class="showdown-hand">'+r.board.map(card).join('')+'</div></div>':'')+
+   '</small><div class="showdown-hand">'+r.board.map((value,index)=>copperCard(value,'board-'+index)).join('')+'</div></div>':'')+
   '<ol class="poker-table-seats" aria-label="Seats">'+seats+'</ol></div>'+
   (myTurn&&draw?'<p class="showdown-note">Tap up to three cards to replace.</p>':'')+
   '<div class="showdown-actions">'+actions+'</div></div><details><summary>How to play</summary><p>'+rules+
@@ -86,12 +85,9 @@ function pokerClock(){
 function setPokerRound(next){
  const changed=next.rev!==pokerRound?.rev||next.game!==pokerRound?.game;
  if(changed)pokerDrawMask=0;
- const previous=pokerRound;
- pokerFreshDeal=['betting','drawing'].includes(next.phase)&&
-  (next.hand!==previous?.hand||next.game!==previous?.game||next.phase!==previous?.phase);
+ if(changed)queueCopperDeal(pokerRound,next,next.game);
  pokerRound=next;
  if(changed)render();
- pokerFreshDeal=false;
  pokerClock();
 }
 async function pollPoker(){

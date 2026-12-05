@@ -33,7 +33,7 @@
 .poker-room .showdown-actions label{margin:0;width:auto}
 .poker-room #poker-clock{white-space:nowrap;color:#f1cc8b}
 
-.copper-lobby-photo{background:#38202a url('./images/copper-poker-room.webp') center 26%/cover}
+.copper-lobby-photo{background:#38202a url('./images/copper-dealer-room.webp') center 26%/cover}
 .poker-room{
  padding:clamp(.5rem,2vw,1rem);border-color:#aa755a;
  background:radial-gradient(ellipse at 50% 10%,#46232f,#17101a 70%);
@@ -108,9 +108,6 @@
  color:#231410;background:linear-gradient(#ffdfae,#d79b6d);border-color:#f4c389;
 }
 .poker-room details{background:#261923;border-color:#8f6459}
-.poker-fresh-deal .poker-own-seat .showdown-hand{animation:poker-card-slide .4s ease-out both}
-@keyframes poker-card-slide{from{translate:0 -65px;opacity:0}to{translate:0;opacity:1}}
-@media(prefers-reduced-motion:reduce){.poker-fresh-deal .poker-own-seat .showdown-hand{animation:none}}
 
 .blackjack-showdown-room .poker-spot .showdown-hand{flex-wrap:wrap}
 .blackjack-showdown-room .poker-spot:not(.poker-own-seat) .blackjack-hand-total{

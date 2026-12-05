@@ -287,8 +287,8 @@ function comboOptions(us){let a=[];for(let n=1;n<=36;n++){if(n%3)a.push('split-'
 function admin(){return '<details><summary>Administrator dashboard</summary><div class="grid"><section><h2>Invite a friend</h2>'+input('initial','Starting play balance ($)','number',1000)+input('days','Expires in days','number',7)+btn('invite','Generate invitation')+'<p id="inviteOut"></p></section><section><h2>Create a table</h2>'+input('title','Table name')+'<select id="game"><option>blackjack</option><option>roulette</option></select>'+input('rounds','Tournament rounds (0 for casual)','number',0)+input('starting','Tournament starting balance ($)','number',1000)+input('capacity','Seats','number',15)+input('seconds','Blackjack decision time (seconds)','number',30)+input('min','Minimum play wager ($)','number',0.1)+input('max','Maximum play wager ($)','number',100)+input('decks','Decks','number',6)+'<label><input id="american" type="checkbox"> American roulette</label><label><input id="soft17" type="checkbox"> Dealer hits soft 17</label><label><input id="insurance" type="checkbox"> Offer insurance</label><label><input id="splitting" type="checkbox" checked> Allow splitting</label><label><input id="doubling" type="checkbox" checked> Allow doubling</label><label><input id="surrender" type="checkbox"> Allow surrender</label>'+btn('create','Create table')+'</section></div><section><h2>Players and chips</h2>'+btn('players','Load players')+'<div id="players"></div></section></details>'}
 function render(){
  document.querySelector('header strong').textContent='♠ '+(club.name||'Friends Casino');document.title=club.name||'Friends Casino';if(club.logo){let img=document.createElement('img');img.src=club.logo;img.alt='';img.width=34;document.querySelector('header strong').prepend(img)}
- if(pokerRound){app.innerHTML=pokerRender();pokerClock();return;}
- if(showdownMode!==null&&showdownRound){app.innerHTML=showdownRender();updateShowdownClock();return;}
+ if(pokerRound){app.innerHTML=pokerRender();animateCopperDeal(pokerRound.game);pokerClock();return;}
+ if(showdownMode!==null&&showdownRound){app.innerHTML=showdownRender();animateCopperDeal('showdown');updateShowdownClock();return;}
  if(goldMode!==null&&goldRound){app.innerHTML=goldRender();return;}
  const r=state.room;
  if(r?.game==='roulette'&&r.phase!=='betting')draft=[];
@@ -351,6 +351,7 @@ function animateBlackjackDeal(room){
   dealingCards.set(slot(card),{starts:afterQueuedPasses+index*blackjackDealSpacing,value:card.dataset.value,flip});
  });
 
+ table.querySelectorAll('.deal-carrier').forEach(carrier=>carrier.remove());
  const origin=source.getBoundingClientRect();
  const passes=[];
  const handArrivals=new Map();
@@ -362,6 +363,10 @@ function animateBlackjackDeal(room){
   if(elapsed>=duration){dealingCards.delete(slot(card));continue}
   const owner=card.dataset.hand;
   handArrivals.set(owner,Math.max(handArrivals.get(owner)||0,duration-elapsed));
+  if(owner===state.id && card.dataset.value!=='hidden' && !event.flip){
+   slideAndTurnCard(table,card,{x:origin.left,y:origin.top},'./images/dealer-hand.webp',elapsed,duration);
+   continue;
+  }
   const target=card.getBoundingClientRect();
   const dx=origin.left-target.left-target.width/2;
   const dy=origin.top-target.top-target.height/2;
