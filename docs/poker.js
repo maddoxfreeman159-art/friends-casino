@@ -2,13 +2,14 @@ let pokerPreview=false;
 let pokerRound=null;
 let pokerDrawMask=0;
 let pokerReading=false;
+let pokerFreshDeal=false;
 const pokerTitle={holdem:'Texas Hold’em Showdown',draw:'Five-Card Draw'};
 const pokerHands=['High card','One pair','Two pair','Three of a kind','Straight','Flush','Full house','Four of a kind','Straight flush'];
 const pokerMoney=cents=>playMoney(cents/100);
 
 function pokerLobby(){
  if(!pokerPreview)return '';
- return ['holdem','draw'].map(game=>'<article class="salon-table showdown-lobby"><div class="table-photo showdown-photo"></div>'+
+ return ['holdem','draw'].map(game=>'<article class="salon-table showdown-lobby"><div class="table-photo copper-lobby-photo"></div>'+
   '<div class="table-info"><small>PRIVATE PRACTICE</small><h3>'+pokerTitle[game]+'</h3>'+
   '<p>'+(game==='holdem'?'Winner-takes-all tournament':'Draw up to three cards · Best hand wins')+'</p>'+
   btn('poker-open','Test '+(game==='holdem'?'Hold’em':'Five-Card Draw'),game)+'</div></article>').join('');
@@ -28,15 +29,18 @@ function pokerRender(){
   r.phase==='hand_result'?'Hand complete':winner?esc(winner.name)+' wins '+pokerMoney(r.prize):
   awardCount>1?'Tie · The pot was split':'Hand complete';
  const seats=Array.from({length:5},(_,i)=>{
-  const seat=r.seats.find(s=>s.seat===i+1);
-  if(!seat)return '<li class="showdown-seat showdown-empty">Seat '+(i+1)+' · Open</li>';
+  const seatNo=(i+(mine?.seat||1)-1)%5+1;
+  const spot='poker-spot poker-spot-'+i;
+  const seat=r.seats.find(s=>s.seat===seatNo);
+  if(!seat)return '<li class="'+spot+' poker-empty">Seat '+seatNo+' · Open</li>';
   const canSelect=seat.mine&&myTurn&&draw;
   const cards=seat.cards?.length?seat.cards.map((value,index)=>canSelect?
    '<button type="button" class="poker-card-choice" data-cmd="poker-card" data-value="'+index+'" aria-label="Toggle card '+(index+1)+' for replacement" aria-pressed="'+Boolean(pokerDrawMask&(1<<index))+'">'+card(value)+'</button>':card(value)).join(''):
    playing&&!seat.folded?Array.from({length:seat.count},()=>'<span class="card back" aria-label="Face-down card"></span>').join(''):'';
   const detail=waiting?'Ready':seat.folded?'Folded':!draw?'Stack '+seat.stack+(playing&&seat.bet?' · Bet '+seat.bet:''):'';
   const prize=seat.award?(draw?pokerMoney(seat.award):seat.award+' table chips'):'';
-  return '<li class="showdown-seat'+(seat.mine?' showdown-you':'')+(seat.seat===r.winner?' showdown-winner':'')+'"><div><strong>'+
+  return '<li class="'+spot+(seat.mine?' poker-own-seat':'')+
+   (playing&&seat.seat===r.turn?' poker-active-seat':'')+(seat.seat===r.winner?' poker-winner-seat':'')+'"><div class="poker-nameplate"><strong>'+
    esc(seat.name)+(seat.mine?' · You':'')+'</strong><small>'+detail+(prize?' · Won '+prize:'')+
    (seat.rank!=null?' · '+pokerHands[seat.rank]:'')+'</small></div>'+
    (cards?'<div class="showdown-hand">'+cards+'</div>':'')+'</li>';
@@ -65,9 +69,12 @@ function pokerRender(){
   '<span>Private practice · Play chips only</span></div><div class="showdown-table"><h1>'+pokerTitle[r.game]+'</h1>'+
   '<div class="showdown-meters"><div><small>'+(waiting?'Buy-in':draw?'Pot':'Tournament prize')+'</small><strong>'+
   pokerMoney(waiting?r.entry:r.prize)+'</strong></div><div><small>Test balance</small><strong>'+pokerMoney(r.balance)+'</strong></div></div>'+
+  '<p class="showdown-status" aria-live="polite">'+status+'</p>'+
+  '<div class="poker-felt'+(pokerFreshDeal?' poker-fresh-deal':'')+'">'+
+  '<img class="poker-dealer-art" src="./images/copper-poker-room.webp" alt="Dealer across the burgundy poker table">'+
   (!draw&&!waiting?'<div class="poker-community"><small>'+['Preflop','Flop','Turn','River'][r.street]+' · Pot '+r.pot+
    '</small><div class="showdown-hand">'+r.board.map(card).join('')+'</div></div>':'')+
-  '<p class="showdown-status" aria-live="polite">'+status+'</p><ol class="showdown-seats" aria-label="Seats">'+seats+'</ol>'+
+  '<ol class="poker-table-seats" aria-label="Seats">'+seats+'</ol></div>'+
   (myTurn&&draw?'<p class="showdown-note">Tap up to three cards to replace.</p>':'')+
   '<div class="showdown-actions">'+actions+'</div></div><details><summary>How to play</summary><p>'+rules+
   '</p><p>You have 25 seconds per turn. At timeout, Draw keeps your cards. Hold’em checks if it can and otherwise folds.</p></details></section>';
@@ -79,8 +86,12 @@ function pokerClock(){
 function setPokerRound(next){
  const changed=next.rev!==pokerRound?.rev||next.game!==pokerRound?.game;
  if(changed)pokerDrawMask=0;
+ const previous=pokerRound;
+ pokerFreshDeal=['betting','drawing'].includes(next.phase)&&
+  (next.hand!==previous?.hand||next.game!==previous?.game||next.phase!==previous?.phase);
  pokerRound=next;
  if(changed)render();
+ pokerFreshDeal=false;
  pokerClock();
 }
 async function pollPoker(){

@@ -30,6 +30,84 @@
 .poker-community .showdown-hand{justify-content:center;margin-top:.2rem}
 .poker-card-choice{min-height:44px;margin:0;padding:2px;background:transparent;border:1px solid transparent}
 .poker-card-choice[aria-pressed=true]{background:#873a63;border-color:#f4a8cf}
-.poker-room .showdown-seat{flex-wrap:wrap}
 .poker-room .showdown-actions label{margin:0;width:auto}
 .poker-room #poker-clock{white-space:nowrap;color:#f1cc8b}
+
+.copper-lobby-photo{background:#38202a url('./images/copper-poker-room.webp') center 26%/cover}
+.poker-room{
+ padding:clamp(.5rem,2vw,1rem);border-color:#aa755a;
+ background:radial-gradient(ellipse at 50% 10%,#46232f,#17101a 70%);
+}
+.poker-room .showdown-table{
+ max-width:560px;padding:0;overflow:hidden;border-color:#a87860;
+ background:linear-gradient(150deg,#38212d,#21151d);
+}
+.poker-room .showdown-table h1{margin:.65rem .4rem .55rem;color:#ffddae}
+.poker-room .showdown-meters{margin-inline:.7rem}
+.poker-room .showdown-meters div{background:#261923;border-color:#9a6f5a}
+.poker-room .showdown-status{min-height:1.5em;margin:.45rem .6rem;color:#ffdcaa}
+.poker-felt{
+ position:relative;isolation:isolate;overflow:hidden;
+ min-height:345px;aspect-ratio:1.06;container-type:inline-size;background:#532634;
+ border-block:1px solid #ad7564;
+}
+.poker-dealer-art{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 40%}
+.poker-felt::after{
+ content:"";position:absolute;inset:40% 0 0;z-index:0;
+ background:linear-gradient(transparent,#160d1552 82%,#160d15b3);pointer-events:none;
+}
+.poker-table-seats{position:absolute;z-index:2;inset:0;margin:0;padding:0;list-style:none;pointer-events:none}
+.poker-spot{
+ position:absolute;transform:translateX(-50%);left:var(--seat-x);top:var(--seat-y);
+ width:28%;text-align:center;display:grid;justify-items:center;gap:2px;
+}
+.poker-spot-0{--seat-x:50%;top:auto;bottom:3%;width:88%}
+.poker-spot-1{--seat-x:16%;--seat-y:66%}
+.poker-spot-2{--seat-x:16%;--seat-y:43%}
+.poker-spot-3{--seat-x:84%;--seat-y:43%}
+.poker-spot-4{--seat-x:84%;--seat-y:66%}
+.poker-nameplate,.poker-empty{
+ padding:.22rem .4rem;max-width:100%;border:1px solid #c491707a;border-radius:.45rem;
+ background:#211622ef;color:#fff4e2;font-size:clamp(.62rem,2.55cqw,.9rem);line-height:1.18;
+ overflow-wrap:anywhere;
+}
+.poker-empty{width:auto;max-width:26%;color:#f1d5ca}
+.poker-nameplate small{display:block;color:#f0ccb1;font-size:.82em}
+.poker-nameplate small:empty{display:none}
+.poker-active-seat .poker-nameplate,.poker-winner-seat .poker-nameplate{
+ border-color:#ffe098;box-shadow:0 0 9px #ffbd6d75;
+}
+.poker-spot .showdown-hand{justify-content:center;flex-wrap:nowrap;gap:2px}
+.poker-spot:not(.poker-own-seat) .card{
+ width:clamp(13px,4cqw,24px);height:clamp(19px,5.8cqw,34px);
+ font-size:clamp(7px,2cqw,12px);border-radius:3px;
+}
+.poker-spot .card.back{
+ background:repeating-linear-gradient(45deg,#602d45,#602d45 3px,#874761 3px,#874761 6px);
+ border-color:#d5ac8b;
+}
+.poker-own-seat .card,.poker-community .card{
+ width:clamp(25px,8.5cqw,47px);height:clamp(34px,11.5cqw,63px);
+ font-size:clamp(12px,4cqw,20px);border-radius:5px;
+ box-shadow:0 3px 7px #10090db3;
+}
+.poker-own-seat .poker-card-choice{
+ pointer-events:auto;min-width:44px;min-height:44px;padding:2px;
+}
+.poker-own-seat .poker-card-choice[aria-pressed=true]{border-color:#ffcf85;background:#632c4f}
+.poker-own-seat .poker-card-choice[aria-pressed=true] .card{translate:0 -5px}
+.poker-room .poker-community{
+ position:absolute;z-index:1;left:50%;top:55%;transform:translateX(-50%);width:53%;margin:0;
+}
+.poker-community small{
+ display:inline-block;border-radius:999px;padding:2px 7px;background:#221822eb;color:#ffe2b7;
+ font-size:clamp(.59rem,2.6cqw,.9rem);
+}
+.poker-room .showdown-actions{margin:.55rem .5rem .65rem}
+.poker-room .showdown-actions button:not(.secondary){
+ color:#231410;background:linear-gradient(#ffdfae,#d79b6d);border-color:#f4c389;
+}
+.poker-room details{background:#261923;border-color:#8f6459}
+.poker-fresh-deal .poker-own-seat .showdown-hand{animation:poker-card-slide .4s ease-out both}
+@keyframes poker-card-slide{from{translate:0 -65px;opacity:0}to{translate:0;opacity:1}}
+@media(prefers-reduced-motion:reduce){.poker-fresh-deal .poker-own-seat .showdown-hand{animation:none}}
